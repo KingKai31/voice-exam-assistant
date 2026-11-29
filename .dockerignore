@@ -1,0 +1,12 @@
+.git
+__pycache__
+*.pyc
+.env
+.venv
+.pytest_cache
+*.db
+db
+audio_samples
+tests
+eval
+scripts

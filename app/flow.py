@@ -15,7 +15,7 @@ from pathlib import Path
 from fastapi import APIRouter, Form, HTTPException
 from sqlmodel import Session, select
 
-from app.capture import Answer, ExamSession, Question, apply_parse, classify, engine
+from app.capture import check_text, Answer, ExamSession, Question, apply_parse, classify, engine
 
 PAPER = Path(__file__).parent.parent / "data" / "sample_paper.json"
 
@@ -160,7 +160,10 @@ def _command(db, s, intent):
 def say(sid: int, text: str = Form(...)):
     """text is the raw transcript; an answer is stored exactly as received."""
     with Session(engine()) as db:
+        check_text(text)
         s = _session(db, sid)
+        if not text.strip():
+            return _reply(db, s, None, "I did not hear anything. Please say it again.")
         intent = intent_of(text)
         if intent:
             return _reply(db, s, intent, _command(db, s, intent))
@@ -177,7 +180,10 @@ def say(sid: int, text: str = Form(...)):
                 s.pending_answer_id = None
                 return _reply(db, s, "redo", "Okay. Say your answer again.")
             return _reply(db, s, None, "Say haan to confirm, or nahi to answer again.")
-        q = _questions(db, s.id)[s.current]
+        qs = _questions(db, s.id)
+        if not qs:
+            raise HTTPException(409, "This exam has no questions.")
+        q = qs[min(s.current, len(qs) - 1)]
         a = Answer(question_id=q.id, verbatim_text=text)
         apply_parse(a)
         db.add(a); db.commit(); db.refresh(a)
