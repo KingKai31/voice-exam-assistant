@@ -53,6 +53,8 @@ class Answer(SQLModel, table=True):
     # Derived from verbatim_text by app.mathparse; verbatim_text is never changed.
     parsed_notation: str | None = None
     parsed_latex: str | None = None
+    # SVG written by app.diagram after the spoken spec is confirmed.
+    diagram_svg_path: str | None = None
 
 
 _engine = None
@@ -70,7 +72,8 @@ def engine():
 
 def _add_missing_columns(eng):
     """Add columns introduced after a DB was first created."""
-    new = {"answer": {"parsed_notation": "VARCHAR", "parsed_latex": "VARCHAR"},
+    new = {"answer": {"parsed_notation": "VARCHAR", "parsed_latex": "VARCHAR",
+                      "diagram_svg_path": "VARCHAR"},
            "examsession": {"locked": "BOOLEAN NOT NULL DEFAULT 0",
                            "current": "INTEGER NOT NULL DEFAULT 0",
                            "reviewing": "BOOLEAN NOT NULL DEFAULT 0",
