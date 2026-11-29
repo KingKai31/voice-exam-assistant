@@ -16,10 +16,12 @@ from pathlib import Path
 from fastapi import APIRouter, Form, HTTPException
 from sqlmodel import Session, select
 
+from app import points
 from app.mcq import choose, is_skip, parse_options, spoken_options
 from app.capture import check_text, Answer, ExamSession, Question, apply_parse, classify, engine
 
 log = logging.getLogger("exam")
+POINT_TYPES = ("text", "short")  # theory questions that accept point-wise dictation
 PAPER = Path(__file__).parent.parent / "data" / "sample_paper.json"
 
 # Exact-match command phrases (after lowercasing and dropping punctuation).
@@ -189,6 +191,8 @@ def _command(db, s, intent):
         status = "confirmed" if a.confirmed else "not confirmed"
         if a.option_id:
             return f"You chose option {a.option_id}. It is {status}."
+        if a.points_json:
+            return f"Your answer: {points.spoken(json.loads(a.points_json))} It is {status}."
         return f"Your answer: {a.verbatim_text}. It is {status}."
     # submit: first time opens review, second time locks.
     if s.locked:
@@ -210,6 +214,27 @@ def _skip(db, s, q, qs):
     return f"Skipped question {q.number}. This is the last question. Say jama karo to submit."
 
 
+def _finish(db, s, a):
+    pts = points.clean(json.loads(a.points_json or "[]"))
+    a.points_json = json.dumps(pts, ensure_ascii=False)
+    db.add(a)
+    s.dictating_answer_id, s.pending_answer_id = None, a.id
+    return _reply(db, s, "answer", points.spoken(pts)
+                  + " Say haan to confirm, or nahi to answer again.")
+
+
+def _dictate(db, s, text):
+    """An answer is being dictated: fold this utterance into its points."""
+    a = db.get(Answer, s.dictating_answer_id)
+    pts, ended = points.apply(json.loads(a.points_json or "[]"), text)
+    a.points_json = json.dumps(pts, ensure_ascii=False)
+    a.verbatim_text = f"{a.verbatim_text} {text}"
+    db.add(a)
+    if ended:
+        return _finish(db, s, a)
+    return _reply(db, s, "dictating", "Okay. Say next point, or end answer when done.")
+
+
 @router.post("/{sid}/say")
 def say(sid: int, text: str = Form(...)):
     """text is the raw transcript; an answer is stored exactly as received."""
@@ -224,6 +249,10 @@ def say(sid: int, text: str = Form(...)):
         if mcq and s.pending_answer_id is None and is_skip(_norm(text)):
             return _reply(db, s, "skip", _skip(db, s, q0, qs0))
         intent = intent_of(text)
+        if s.dictating_answer_id is not None and not s.locked:
+            if intent is None:
+                return _dictate(db, s, text)
+            s.dictating_answer_id = None  # a command abandons the unfinished dictation
         if intent:
             return _reply(db, s, intent, _command(db, s, intent))
         if s.locked:
@@ -244,6 +273,15 @@ def say(sid: int, text: str = Form(...)):
             raise HTTPException(409, "This exam has no questions.")
         q = qs[min(s.current, len(qs) - 1)]
         a = Answer(question_id=q.id, verbatim_text=text)
+        if q.type in POINT_TYPES and points.starts_dictation(text):
+            pts, ended = points.apply([], text)
+            a.points_json = json.dumps(pts, ensure_ascii=False)
+            db.add(a); db.commit(); db.refresh(a)
+            s.reviewing = False
+            if ended:
+                return _finish(db, s, a)
+            s.dictating_answer_id = a.id
+            return _reply(db, s, "dictating", "Go ahead. Say next point, or end answer when done.")
         if q.type == "mcq":
             opts = parse_options(q.options_json)
             oid = choose(_norm(text), opts)
