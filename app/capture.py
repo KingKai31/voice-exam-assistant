@@ -16,7 +16,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
-from app.mathparse import parse_spoken
+from app.mathparse import extract_math
 from sqlmodel import Field, Session, SQLModel, create_engine, select
 
 
@@ -27,6 +27,11 @@ def _now():
 class ExamSession(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     created_at: datetime = Field(default_factory=_now)
+    # Exam flow state (app.flow). locked = submitted; no further edits.
+    locked: bool = False
+    current: int = 0  # 0-based index of the question being answered
+    reviewing: bool = False
+    pending_answer_id: int | None = None  # answer read back, awaiting haan/nahi
 
 
 class Question(SQLModel, table=True):
@@ -64,12 +69,29 @@ def engine():
 
 
 def _add_missing_columns(eng):
-    """Add new nullable Answer columns to DBs created by older versions."""
+    """Add columns introduced after a DB was first created."""
+    new = {"answer": {"parsed_notation": "VARCHAR", "parsed_latex": "VARCHAR"},
+           "examsession": {"locked": "BOOLEAN NOT NULL DEFAULT 0",
+                           "current": "INTEGER NOT NULL DEFAULT 0",
+                           "reviewing": "BOOLEAN NOT NULL DEFAULT 0",
+                           "pending_answer_id": "INTEGER"}}
     with eng.begin() as conn:
-        have = {r[1] for r in conn.exec_driver_sql("PRAGMA table_info(answer)")}
-        for col in ("parsed_notation", "parsed_latex"):
-            if col not in have:
-                conn.exec_driver_sql(f"ALTER TABLE answer ADD COLUMN {col} VARCHAR")
+        for table, cols in new.items():
+            have = {r[1] for r in conn.exec_driver_sql(f"PRAGMA table_info({table})")}
+            for col, ddl in cols.items():
+                if col not in have:
+                    conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
+
+
+def ensure_unlocked(db, question_id):
+    """404 if the question is missing, 409 if its exam session is submitted."""
+    q = db.get(Question, question_id)
+    if q is None:
+        raise HTTPException(404, "Question not found.")
+    s = db.get(ExamSession, q.session_id)
+    if s is not None and s.locked:
+        raise HTTPException(409, "Exam is submitted and locked.")
+    return q
 
 
 def reset_engine():
@@ -153,8 +175,7 @@ async def create_answer(question_id: int = Form(...),
         p.write_bytes(data)
         path = str(p)
     with Session(engine()) as db:
-        if db.get(Question, question_id) is None:
-            raise HTTPException(404, "Question not found.")
+        ensure_unlocked(db, question_id)
         # transcript is stored exactly as received: no cleaning of any kind.
         a = Answer(question_id=question_id, verbatim_text=transcript,
                    raw_audio_path=path, audio_sha256=sha)
@@ -185,11 +206,17 @@ def parse_answer(answer_id: int):
         a = db.get(Answer, answer_id)
         if a is None:
             raise HTTPException(404, "Answer not found.")
-        r = parse_spoken(a.verbatim_text) if a.verbatim_text else None
-        a.parsed_notation = r["notation"] if r else None
-        a.parsed_latex = r["latex"] if r else None
+        ensure_unlocked(db, a.question_id)
+        apply_parse(a)
         db.add(a); db.commit(); db.refresh(a)
         return a
+
+
+def apply_parse(a):
+    """Fill parsed fields from verbatim_text; verbatim_text itself is untouched."""
+    r = extract_math(a.verbatim_text) if a.verbatim_text else None
+    a.parsed_notation = r["notation"] if r else None
+    a.parsed_latex = r["latex"] if r else None
 
 
 @router.post("/answer/{answer_id}/confirm")
@@ -198,6 +225,7 @@ def confirm(answer_id: int, reply: str = Form(...)):
         a = db.get(Answer, answer_id)
         if a is None:
             raise HTTPException(404, "Answer not found.")
+        ensure_unlocked(db, a.question_id)
         kind = classify(reply)
         if kind == "yes":
             a.confirmed = True
