@@ -33,6 +33,7 @@ class ExamSession(SQLModel, table=True):
     current: int = 0  # 0-based index of the question being answered
     reviewing: bool = False
     pending_answer_id: int | None = None  # answer read back, awaiting haan/nahi
+    dictating_answer_id: int | None = None  # point-wise answer still being dictated
 
 
 class Question(SQLModel, table=True):
@@ -59,6 +60,7 @@ class Answer(SQLModel, table=True):
     # SVG written by app.diagram after the spoken spec is confirmed.
     diagram_svg_path: str | None = None
     option_id: str | None = None  # MCQ: chosen option id, e.g. "B"
+    points_json: str | None = None  # point-wise theory answer: JSON list of verbatim points
 
 
 _engine = None
@@ -79,12 +81,14 @@ def engine():
 def _add_missing_columns(eng):
     """Add columns introduced after a DB was first created."""
     new = {"answer": {"parsed_notation": "VARCHAR", "parsed_latex": "VARCHAR",
-                      "diagram_svg_path": "VARCHAR", "option_id": "VARCHAR"},
+                      "diagram_svg_path": "VARCHAR", "option_id": "VARCHAR",
+                      "points_json": "VARCHAR"},
            "question": {"options_json": "VARCHAR", "skipped": "BOOLEAN NOT NULL DEFAULT 0"},
            "examsession": {"locked": "BOOLEAN NOT NULL DEFAULT 0",
                            "current": "INTEGER NOT NULL DEFAULT 0",
                            "reviewing": "BOOLEAN NOT NULL DEFAULT 0",
-                           "pending_answer_id": "INTEGER"}}
+                           "pending_answer_id": "INTEGER",
+                           "dictating_answer_id": "INTEGER"}}
     with eng.begin() as conn:
         for table, cols in new.items():
             have = {r[1] for r in conn.exec_driver_sql(f"PRAGMA table_info({table})")}
