@@ -3,3 +3,7 @@ __pycache__/
 .env
 .venv/
 .pytest_cache/
+*.db
+audio_samples/
+db/
+diagrams/*.svg

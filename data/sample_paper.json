@@ -1,0 +1,15 @@
+{
+  "synthetic": true,
+  "note": "SYNTHETIC sample paper for testing the voice flow. Not taken from any real exam.",
+  "title": "Sample Paper (synthetic)",
+  "questions": [
+    {"number": 1, "type": "text",
+     "prompt_text": "Explain in two or three sentences why we see lightning before we hear thunder."},
+    {"number": 2, "type": "math",
+     "prompt_text": "Solve x square plus two x equals zero."},
+    {"number": 3, "type": "chemistry",
+     "prompt_text": "Write the chemical formula of water, and name the gas plants release in photosynthesis."},
+    {"number": 4, "type": "short",
+     "prompt_text": "In one word, name the largest planet in our solar system."}
+  ]
+}

@@ -1,0 +1,188 @@
+"""Voice-driven exam flow: one spoken utterance in, one spoken reply out.
+
+POST /exam/{id}/say decides what an utterance is, in this order:
+1. An exact navigation command (intent map below), e.g. "agla", "jama karo".
+2. If an answer was just read back: haan/nahi (Session 2 mapper).
+3. Otherwise the answer itself, stored verbatim and auto-parsed (Session 3).
+An answer that is exactly a command phrase ("next") is taken as the command.
+After the second "jama karo" the session is locked: no more answers or edits.
+"""
+import json
+import os
+import unicodedata
+from pathlib import Path
+
+from fastapi import APIRouter, Form, HTTPException
+from sqlmodel import Session, select
+
+from app.capture import Answer, ExamSession, Question, apply_parse, classify, engine
+
+PAPER = Path(__file__).parent.parent / "data" / "sample_paper.json"
+
+# Exact-match command phrases (after lowercasing and dropping punctuation).
+INTENTS = {
+    "next": ["agla", "agla sawal", "agla prashn", "aage", "next", "next question",
+             "अगला", "अगला सवाल", "आगे"],
+    "prev": ["pichla", "pichla sawal", "peeche", "previous", "previous question",
+             "back", "go back", "पिछला", "पिछला सवाल", "पीछे"],
+    "repeat": ["dohrao", "dohraao", "sawal dohrao", "phir se", "repeat question",
+               "repeat the question", "दोहराओ", "सवाल दोहराओ", "फिर से"],
+    "read_answer": ["jawaab suno", "jawab suno", "mera jawaab suno", "mera jawab suno",
+                    "read my answer", "read answer", "जवाब सुनो", "मेरा जवाब सुनो"],
+    "submit": ["jama karo", "submit", "submit karo", "जमा करो"],
+}
+_PHRASE = {p: k for k, ps in INTENTS.items() for p in ps}
+
+
+def _norm(text):
+    # Drop punctuation only; \W would also eat Devanagari vowel signs.
+    s = "".join(" " if unicodedata.category(ch).startswith("P") else ch
+                for ch in (text or "").lower())
+    return " ".join(s.split())
+
+
+def intent_of(text):
+    """Return the command for an utterance, or None if it is not a command."""
+    return _PHRASE.get(_norm(text))
+
+
+def load_paper(path=None):
+    p = Path(path or os.getenv("PAPER_PATH") or PAPER)
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+router = APIRouter(prefix="/exam")
+
+
+def _questions(db, sid):
+    return db.exec(select(Question).where(Question.session_id == sid)
+                   .order_by(Question.number)).all()
+
+
+def _latest(db, qid):
+    return db.exec(select(Answer).where(Answer.question_id == qid)
+                   .order_by(Answer.id.desc())).first()
+
+
+def _session(db, sid):
+    s = db.get(ExamSession, sid)
+    if s is None:
+        raise HTTPException(404, "Session not found.")
+    return s
+
+
+def _review(db, qs):
+    out = []
+    for q in qs:
+        a = _latest(db, q.id)
+        out.append({"number": q.number, "answered": a is not None,
+                    "status": "confirmed" if a and a.confirmed else "unconfirmed"})
+    return out
+
+
+def _state(db, s):
+    qs = _questions(db, s.id)
+    q = qs[s.current]
+    a = _latest(db, q.id)
+    return {"session_id": s.id, "locked": s.locked, "reviewing": s.reviewing,
+            "current": s.current, "total": len(qs),
+            "question": {"id": q.id, "number": q.number, "type": q.type,
+                         "prompt_text": q.prompt_text},
+            "answer": a.model_dump(mode="json") if a else None,
+            "pending_answer_id": s.pending_answer_id, "review": _review(db, qs)}
+
+
+def _say_question(qs, i):
+    return f"Question {qs[i].number} of {len(qs)}. {qs[i].prompt_text}"
+
+
+def _say_review(review):
+    parts = [f"Question {r['number']}: {r['status']}." for r in review]
+    return "Review. " + " ".join(parts)
+
+
+def _reply(db, s, intent, speak):
+    db.add(s); db.commit(); db.refresh(s)
+    return {"intent": intent, "speak": speak, "state": _state(db, s)}
+
+
+@router.post("/start")
+def start():
+    paper = load_paper()
+    with Session(engine()) as db:
+        s = ExamSession(); db.add(s); db.commit(); db.refresh(s)
+        for item in paper["questions"]:
+            db.add(Question(session_id=s.id, number=item["number"],
+                            prompt_text=item["prompt_text"], type=item.get("type", "text")))
+        db.commit()
+        qs = _questions(db, s.id)
+        intro = f"{paper['title']}. {len(qs)} questions. " + _say_question(qs, 0)
+        return _reply(db, s, "start", intro)
+
+
+@router.get("/{sid}")
+def state(sid: int):
+    with Session(engine()) as db:
+        return _state(db, _session(db, sid))
+
+
+def _command(db, s, intent):
+    qs = _questions(db, s.id)
+    if intent in ("next", "prev"):
+        step = 1 if intent == "next" else -1
+        i = s.current + step
+        if not 0 <= i < len(qs):
+            edge = ("This is the last question. Say jama karo to submit."
+                    if step == 1 else "This is the first question.")
+            return edge
+        s.current, s.pending_answer_id, s.reviewing = i, None, False
+        return _say_question(qs, i)
+    if intent == "repeat":
+        return _say_review(_review(db, qs)) if s.reviewing else _say_question(qs, s.current)
+    if intent == "read_answer":
+        a = _latest(db, qs[s.current].id)
+        if a is None or not a.verbatim_text:
+            return "No answer yet for this question."
+        status = "confirmed" if a.confirmed else "not confirmed"
+        return f"Your answer: {a.verbatim_text}. It is {status}."
+    # submit: first time opens review, second time locks.
+    if s.locked:
+        return "The exam is already submitted."
+    if not s.reviewing:
+        s.reviewing, s.pending_answer_id = True, None
+        return (_say_review(_review(db, qs)) + " Say jama karo again to submit."
+                " After that you cannot change any answer.")
+    s.locked, s.reviewing, s.pending_answer_id = True, False, None
+    return "Exam submitted and locked. No further changes are possible."
+
+
+@router.post("/{sid}/say")
+def say(sid: int, text: str = Form(...)):
+    """text is the raw transcript; an answer is stored exactly as received."""
+    with Session(engine()) as db:
+        s = _session(db, sid)
+        intent = intent_of(text)
+        if intent:
+            return _reply(db, s, intent, _command(db, s, intent))
+        if s.locked:
+            raise HTTPException(409, "Exam is submitted and locked.")
+        if s.pending_answer_id is not None:
+            kind = classify(text)
+            if kind == "yes":
+                a = db.get(Answer, s.pending_answer_id)
+                a.confirmed = True; db.add(a)
+                s.pending_answer_id = None
+                return _reply(db, s, "confirm", "Confirmed. Say agla for the next question.")
+            if kind == "no":
+                s.pending_answer_id = None
+                return _reply(db, s, "redo", "Okay. Say your answer again.")
+            return _reply(db, s, None, "Say haan to confirm, or nahi to answer again.")
+        q = _questions(db, s.id)[s.current]
+        a = Answer(question_id=q.id, verbatim_text=text)
+        apply_parse(a)
+        db.add(a); db.commit(); db.refresh(a)
+        s.pending_answer_id, s.reviewing = a.id, False
+        speak = f"You said: {text}. "
+        if a.parsed_notation:
+            speak += f"I read the math as {a.parsed_notation}. "
+        return _reply(db, s, "answer", speak + "Say haan to confirm, or nahi to answer again.")
