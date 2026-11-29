@@ -1,0 +1,33 @@
+{"synthetic": true, "note": "SYNTHETIC. expected = command intent from app.flow, or null if the utterance is an answer (not a command). confirm = haan/nahi mapping from app.capture: yes, no, or null.",
+ "cases": [
+  {"spoken": "agla", "expected": "next"},
+  {"spoken": "Agla sawal.", "expected": "next"},
+  {"spoken": "next question", "expected": "next"},
+  {"spoken": "aage", "expected": "next"},
+  {"spoken": "pichla", "expected": "prev"},
+  {"spoken": "go back", "expected": "prev"},
+  {"spoken": "peeche", "expected": "prev"},
+  {"spoken": "dohrao", "expected": "repeat"},
+  {"spoken": "repeat the question", "expected": "repeat"},
+  {"spoken": "jawab suno", "expected": "read_answer"},
+  {"spoken": "read my answer", "expected": "read_answer"},
+  {"spoken": "jama karo", "expected": "submit"},
+  {"spoken": "Submit!", "expected": "submit"},
+  {"spoken": "अगला सवाल", "expected": "next"},
+  {"spoken": "the next planet is mars", "expected": null},
+  {"spoken": "photosynthesis happens in leaves", "expected": null}
+ ],
+ "confirm_cases": [
+  {"spoken": "haan", "expected": "yes"},
+  {"spoken": "Haan, theek hai", "expected": "yes"},
+  {"spoken": "yes", "expected": "yes"},
+  {"spoken": "okay", "expected": "yes"},
+  {"spoken": "हाँ", "expected": "yes"},
+  {"spoken": "nahi", "expected": "no"},
+  {"spoken": "nahin galat hai", "expected": "no"},
+  {"spoken": "no", "expected": "no"},
+  {"spoken": "badlo", "expected": "no"},
+  {"spoken": "नहीं", "expected": "no"},
+  {"spoken": "maybe later", "expected": null},
+  {"spoken": "mujhe pata nahi hai", "expected": "no"}
+ ]}

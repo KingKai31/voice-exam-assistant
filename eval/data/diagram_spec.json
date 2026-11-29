@@ -1,0 +1,20 @@
+{"synthetic": true, "note": "SYNTHETIC hand-written cases. expected = subset of the parsed spec (dicts match by key, lists match exactly); expected_error=true means the parser must refuse.",
+ "cases": [
+  {"spoken": "bar graph: Monday ten, Tuesday twenty, Wednesday fifteen", "expected": {"type": "bar", "items": [{"label": "Monday", "text": "10"}, {"label": "Tuesday", "text": "20"}, {"label": "Wednesday", "text": "15"}]}},
+  {"spoken": "line graph Jan 5, Feb seven point five, Mar 3", "expected": {"type": "line", "items": [{"label": "Jan", "text": "5"}, {"label": "Feb", "text": "7.5"}, {"label": "Mar", "text": "3"}]}},
+  {"spoken": "bar graph: A ek, B do, C teen, D char", "expected": {"type": "bar", "items": [{"label": "A", "text": "1"}, {"label": "B", "text": "2"}, {"label": "C", "text": "3"}, {"label": "D", "text": "4"}]}},
+  {"spoken": "triangle ABC, right angle at B, AB five, BC twelve", "expected": {"type": "triangle", "vertices": ["A", "B", "C"], "right_angles": ["B"], "sides": {"AB": "5", "BC": "12"}}},
+  {"spoken": "triangle PQR, PQ three, QR four, PR five", "expected": {"type": "triangle", "vertices": ["P", "Q", "R"], "sides": {"PQ": "3", "QR": "4", "PR": "5"}}},
+  {"spoken": "triangle A B C, AB six cm, BC eight cm, right angle at B", "expected": {"type": "triangle", "vertices": ["A", "B", "C"], "unit": "cm", "right_angles": ["B"]}},
+  {"spoken": "triangle XYZ, angle X sixty, angle Y sixty, XY five", "expected": {"type": "triangle", "vertices": ["X", "Y", "Z"], "sides": {"XY": "5"}}},
+  {"spoken": "square PQRS side four", "expected": {"type": "quadrilateral", "shape": "square", "vertices": ["P", "Q", "R", "S"], "sides": {"PQ": "4"}}},
+  {"spoken": "rectangle ABCD, AB six cm, BC four cm", "expected": {"type": "quadrilateral", "shape": "rectangle", "vertices": ["A", "B", "C", "D"], "unit": "cm", "sides": {"AB": "6", "BC": "4"}}},
+  {"spoken": "circle centre O radius five", "expected": {"type": "circle", "centre": "O", "radius": "5"}},
+  {"spoken": "circle with centre P and diameter ten cm", "expected": {"type": "circle", "centre": "P", "diameter": "10", "unit": "cm"}},
+  {"spoken": "series circuit battery nine volt, resistor ten ohm, bulb, switch closed", "expected": {"type": "circuit", "components": [{"kind": "battery", "value": "9 V"}, {"kind": "resistor", "value": "10 Ω"}, {"kind": "bulb"}, {"kind": "switch", "state": "closed"}]}},
+  {"spoken": "circuit: cell, switch open, lamp", "expected": {"type": "circuit", "components": [{"kind": "battery"}, {"kind": "switch", "state": "open"}, {"kind": "bulb"}]}},
+  {"spoken": "series circuit battery six volt, two resistors", "expected": {"type": "circuit", "components": [{"kind": "battery", "value": "6 V"}, {"kind": "resistor"}, {"kind": "resistor"}]}},
+  {"spoken": "triangle ABC, AB one, BC one, AC ten", "expected_error": true},
+  {"spoken": "parallel circuit with two bulbs", "expected_error": true},
+  {"spoken": "draw me a dragon", "expected_error": true}
+ ]}

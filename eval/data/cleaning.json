@@ -1,0 +1,174 @@
+{
+ "synthetic": true,
+ "note": "SYNTHETIC student answers with fillers, self-corrections and grammar slips. Exam rubric scores the VERBATIM words: all must_have phrases present and no must_not phrase present (a committed wrong statement counts against the student). Content-only rubric: fillers/grammar slips should not change the score; self-corrections do.",
+ "cases": [
+  {
+   "verbatim": "the answer is um twelve",
+   "must_have": [
+    "twelve"
+   ],
+   "must_not": []
+  },
+  {
+   "verbatim": "water boils at ninety no wait one hundred degrees",
+   "must_have": [
+    "one hundred degrees"
+   ],
+   "must_not": [
+    "ninety"
+   ]
+  },
+  {
+   "verbatim": "force is mass into acceleration",
+   "must_have": [
+    "mass into acceleration"
+   ],
+   "must_not": []
+  },
+  {
+   "verbatim": "the capital is mumbai I mean delhi",
+   "must_have": [
+    "delhi"
+   ],
+   "must_not": [
+    "mumbai"
+   ]
+  },
+  {
+   "verbatim": "uh plants gonna make food by photosynthesis",
+   "must_have": [
+    "photosynthesis"
+   ],
+   "must_not": []
+  },
+  {
+   "verbatim": "it is it is nitrogen",
+   "must_have": [
+    "nitrogen"
+   ],
+   "must_not": []
+  },
+  {
+   "verbatim": "like the heart has four chambers",
+   "must_have": [
+    "heart has four chambers"
+   ],
+   "must_not": []
+  },
+  {
+   "verbatim": "the speed is five sorry six metres per second",
+   "must_have": [
+    "six metres"
+   ],
+   "must_not": [
+    "five"
+   ]
+  },
+  {
+   "verbatim": "acid dont turn blue litmus red",
+   "must_have": [
+    "blue litmus red"
+   ],
+   "must_not": []
+  },
+  {
+   "verbatim": "the sum is seven actually no eight",
+   "must_have": [
+    "eight"
+   ],
+   "must_not": [
+    "seven"
+   ]
+  },
+  {
+   "verbatim": "I will recieve the charge on the plates",
+   "must_have": [
+    "charge on the plates"
+   ],
+   "must_not": []
+  },
+  {
+   "verbatim": "um the formula is v equals i r",
+   "must_have": [
+    "v equals i r"
+   ],
+   "must_not": []
+  },
+  {
+   "verbatim": "the angle is sixty no wait ninety degrees",
+   "must_have": [
+    "ninety degrees"
+   ],
+   "must_not": [
+    "sixty"
+   ]
+  },
+  {
+   "verbatim": "you know the answer is x equals two",
+   "must_have": [
+    "x equals two"
+   ],
+   "must_not": []
+  },
+  {
+   "verbatim": "the process is called evaporation matlab it is condensation",
+   "must_have": [
+    "condensation"
+   ],
+   "must_not": [
+    "evaporation"
+   ]
+  },
+  {
+   "verbatim": "he cant solve it",
+   "must_have": [
+    "solve it"
+   ],
+   "must_not": []
+  },
+  {
+   "verbatim": "the heart pumps blood",
+   "must_have": [
+    "heart pumps blood"
+   ],
+   "must_not": []
+  },
+  {
+   "verbatim": "the area is twenty four scratch that twenty five",
+   "must_have": [
+    "twenty five"
+   ],
+   "must_not": [
+    "twenty four"
+   ]
+  },
+  {
+   "verbatim": "the earth revolves around the sun",
+   "must_have": [
+    "earth revolves around the sun"
+   ],
+   "must_not": []
+  },
+  {
+   "verbatim": "basically it is a conductor",
+   "must_have": [
+    "conductor"
+   ],
+   "must_not": []
+  },
+  {
+   "verbatim": "the base is the the pH above seven",
+   "must_have": [
+    "ph above seven"
+   ],
+   "must_not": []
+  },
+  {
+   "verbatim": "i think the answer is er forty",
+   "must_have": [
+    "forty"
+   ],
+   "must_not": []
+  }
+ ]
+}
