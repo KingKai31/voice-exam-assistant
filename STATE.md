@@ -1,7 +1,7 @@
 # STATE
 
 ## Last done
-MCQ flow (branch feature-mcq). Question gains options_json + skipped; Answer gains option_id (columns auto-added to old DBs). app/mcq.py maps spoken choices (option B, B, dusra/second, vikalp do, Devanagari) to option ids and detects skip (skip, chhod do, aage, I don't know). MCQ questions are read aloud with options ("Option A: ..."); a choice is stored verbatim plus option_id, read back as "You chose option B", then haan/nahi. Unclear or ambiguous choice re-asks and stores nothing. Skip marks the question "skipped" in review, stores no answer, logs, and moves on (MCQ only; text answers like "I don't know" are still stored verbatim). Sample paper now has 6 questions (2 synthetic MCQs). 169 tests pass; Docker not buildable here, so unverified.
+Integrated MCQ + live status panel (branch integrate-status). MCQ: options_json/skipped on Question, option_id on Answer, app/mcq.py maps spoken choices and detects skip; 6-question sample paper. Status: GET /exam/{id}/status (number/type/status current|confirmed|answered-unconfirmed|skipped|unanswered, counts, summary) plus a plain table on the main screen refreshed after every reply. Skipped now follows the stored Question.skipped flag. Docker not buildable here, so unverified.
 
 ## Next step
-Author: run `docker compose up --build` and `make smoke` locally; try the MCQ questions (5 and 6) by voice in the browser.
+Author: run `docker compose up --build` and `make smoke` locally; try MCQ questions 5 and 6 by voice; UI styling comes later; see eval/RISKS.md.
