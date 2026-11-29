@@ -277,3 +277,39 @@ def parse_spoken(text):
         return {"notation": p, "latex": l}
     except (Unparseable, IndexError, RecursionError):
         return None
+
+
+MAX_WORDS = 60  # span search is O(n^2) parses; long prose is skipped
+
+
+def _has_math(span):
+    """A span counts as math only if it has more than bare variables/numbers."""
+    if "I" in span.split():  # pronoun in prose ("I do" would read as I2)
+        return False
+    try:
+        return any(k not in ("VAR", "NUM") for k, _ in _lex(span))
+    except Unparseable:
+        return False
+
+
+def extract_math(text):
+    """Parse text, or else the longest math span inside a sentence.
+
+    "answer x square plus two x hai" -> x^2 + 2x. A span must contain an
+    operator, function, power or formula, so prose words like "a" or "do"
+    alone are never taken as math. Returns None if nothing qualifies.
+    """
+    whole = parse_spoken(text)
+    if whole or not text:
+        return whole
+    words = text.split()
+    n = len(words)
+    if n > MAX_WORDS:
+        return None
+    for size in range(n - 1, 0, -1):
+        for i in range(n - size + 1):
+            span = " ".join(words[i:i + size])
+            r = parse_spoken(span)
+            if r and _has_math(span):
+                return r
+    return None

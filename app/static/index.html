@@ -11,6 +11,26 @@
   <button id="rec">Record</button>
   <span id="speechstatus"></span>
 </p>
+<section id="exam" aria-live="polite" style="border:2px solid #333;padding:8px;margin:8px 0">
+  <h2>Exam</h2>
+  <button id="examstart">Start sample exam</button>
+  <button id="examspeak" disabled>Speak (answer or command)</button>
+  <label><input type="checkbox" id="autolisten" checked> Listen after each reply</label>
+  <p id="examq" style="font-size:1.4em"></p>
+  <p>Commands: agla/next, pichla/previous, dohrao/repeat question, jawaab suno/read my answer, jama karo/submit. After an answer: haan / nahi.</p>
+  <input id="examtext" size="60" placeholder="Or type here" disabled> <button id="examsend" disabled>Send</button>
+  <p id="examsaid"></p>
+  <ul id="examreview"></ul>
+</section>
+<section id="diagram" aria-live="polite" style="border:2px solid #333;padding:8px;margin:8px 0">
+  <h2>Diagram</h2>
+  <p>Describe a bar/line graph, triangle, quadrilateral, circle or series circuit. Example: "triangle ABC, right angle at B, AB five, BC twelve".</p>
+  <button id="dspeak">Speak description</button>
+  <input id="dtext" size="60" placeholder="Or type the description"> <button id="dsend">Read back</button>
+  <p id="dsay"></p>
+  <button id="dyes" disabled>Haan (draw)</button> <button id="dno" disabled>Nahi</button>
+  <div id="dsvg"></div>
+</section>
 <p>Live transcript:</p>
 <div id="live" style="border:1px solid #999;min-height:3em;padding:4px"></div>
 <p>Or type your answer:</p>
@@ -91,6 +111,82 @@ $("speakconfirm").onclick = () => {
   c.onresult = e => sendConfirm(e.results[0][0].transcript);
   c.start();
 };
+
+// Exam flow: every utterance goes to /exam/{id}/say; the server reply is shown and spoken.
+let exam = null;
+function sayThen(t, next) {
+  if (!window.speechSynthesis) { if (next) next(); return; }
+  const u = new SpeechSynthesisUtterance(t); u.lang = $("lang").value;
+  u.onend = () => { if (next) next(); };
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+function showExam(r) {
+  const s = r.state; exam = s;
+  $("examq").textContent = "Q" + s.question.number + "/" + s.total + ": " + s.question.prompt_text
+    + (s.locked ? " [SUBMITTED, LOCKED]" : s.reviewing ? " [REVIEW]" : "");
+  $("examreview").innerHTML = "";
+  s.review.forEach(q => { const li = document.createElement("li");
+    li.textContent = "Q" + q.number + ": " + q.status + (q.answered ? "" : " (no answer)");
+    $("examreview").appendChild(li); });
+  const a = s.answer;
+  $("examsaid").textContent = a ? "Answer (verbatim): " + a.verbatim_text
+    + (a.parsed_notation ? "  | math: " + a.parsed_notation : "") : "";
+  const listen = $("autolisten").checked && !s.locked ? examListen : null;
+  sayThen(r.speak, listen);
+}
+async function examSay(text) {
+  const fd = new FormData(); fd.append("text", text);
+  const res = await fetch("/exam/" + exam.session_id + "/say", { method: "POST", body: fd });
+  const r = await res.json();
+  if (!res.ok) { sayThen(r.detail || "Error."); return; }
+  showExam(r);
+}
+function examListen() {
+  if (!SR) return;
+  const c = new SR(); c.lang = $("lang").value;
+  // Transcript is sent exactly as recognised (verbatim).
+  c.onresult = e => examSay(e.results[0][0].transcript);
+  c.start();
+}
+$("examstart").onclick = async () => {
+  const r = await (await fetch("/exam/start", { method: "POST" })).json();
+  ["examspeak", "examtext", "examsend"].forEach(id => $(id).disabled = false);
+  if (!SR) $("examspeak").disabled = true;
+  showExam(r);
+};
+$("examspeak").onclick = examListen;
+
+// Diagram: description stored verbatim as an answer -> spec read back -> haan draws the SVG.
+let did = null, ddesc = "";
+function dState(t, armed) { $("dsay").textContent = t; $("dyes").disabled = $("dno").disabled = !armed; }
+function dListen(cb) {
+  if (!SR) { dState("Browser speech not supported; type instead.", false); return; }
+  const c = new SR(); c.lang = $("lang").value;
+  c.onresult = e => cb(e.results[0][0].transcript); c.start();
+}
+async function dDescribe(text) {
+  const fd = new FormData(); fd.append("question_id", exam ? exam.question.id : qid); fd.append("transcript", text);
+  const ar = await fetch("/answer", { method: "POST", body: fd }); const a = await ar.json();
+  if (!ar.ok) { dState(a.detail || "Error.", false); sayThen(a.detail || "Error."); return; }
+  did = a.id; $("dsvg").innerHTML = "";
+  const res = await fetch("/answer/" + did + "/diagram", { method: "POST" }); const r = await res.json();
+  const msg = res.ok ? r.speak : r.detail;
+  if (res.ok) ddesc = r.speak.replace(" Is this correct? Say haan or nahi.", "");
+  dState(msg, res.ok);
+  sayThen(msg, res.ok && SR ? () => dListen(dConfirm) : null);
+}
+async function dConfirm(reply) {
+  const fd = new FormData(); fd.append("reply", reply);
+  const res = await fetch("/answer/" + did + "/diagram/confirm", { method: "POST", body: fd }); const r = await res.json();
+  const msg = res.ok ? r.speak : r.detail;
+  dState(msg, res.ok && !r.confirmed && !r.redo); sayThen(msg);
+  if (r.confirmed) $("dsvg").innerHTML = '<img alt="' + ddesc.replace(/"/g, "") + '" src="/answer/' + did + '/diagram.svg?' + Date.now() + '">';
+}
+$("dspeak").onclick = () => dListen(dDescribe);
+$("dsend").onclick = () => dDescribe($("dtext").value);
+$("dyes").onclick = () => dConfirm("haan");
+$("dno").onclick = () => dConfirm("nahi");
+$("examsend").onclick = () => { examSay($("examtext").value); $("examtext").value = ""; };
 </script>
 </body>
 </html>

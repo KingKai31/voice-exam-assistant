@@ -6,3 +6,4 @@ __pycache__/
 *.db
 audio_samples/
 db/
+diagrams/*.svg
