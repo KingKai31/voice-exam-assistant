@@ -1,0 +1,45 @@
+import io
+import os
+import wave
+from pathlib import Path
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+
+STATIC = Path(__file__).parent / "static"
+
+app = FastAPI(title="voice-exam-assistant")
+
+
+@app.get("/")
+def index():
+    return FileResponse(STATIC / "index.html")
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.get("/config")
+def config():
+    return {"wispr_key_set": bool(os.getenv("WISPR_API_KEY"))}
+
+
+@app.post("/intake")
+async def intake(transcript: str | None = Form(None), audio: UploadFile | None = File(None)):
+    if transcript and transcript.strip():
+        return {"received": True, "transcript": transcript.strip()}
+    if audio is None:
+        raise HTTPException(400, "Provide a transcript or a 16kHz WAV file.")
+    data = await audio.read()
+    try:
+        with wave.open(io.BytesIO(data)) as w:
+            rate, secs = w.getframerate(), w.getnframes() / w.getframerate()
+    except (wave.Error, EOFError, ZeroDivisionError):
+        raise HTTPException(400, "Audio must be a valid WAV file.")
+    if rate != 16000:
+        raise HTTPException(400, f"WAV must be 16kHz, got {rate}Hz.")
+    # Server-side speech-to-text needs a key; none is configured yet.
+    return {"received": True, "transcript": None, "audio_seconds": round(secs, 2),
+            "note": "Speech-to-text key not set; use browser speech or send text."}
