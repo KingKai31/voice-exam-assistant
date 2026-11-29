@@ -10,6 +10,14 @@
     {"number": 3, "type": "chemistry",
      "prompt_text": "Write the chemical formula of water, and name the gas plants release in photosynthesis."},
     {"number": 4, "type": "short",
-     "prompt_text": "In one word, name the largest planet in our solar system."}
+     "prompt_text": "In one word, name the largest planet in our solar system."},
+    {"number": 5, "type": "mcq",
+     "prompt_text": "Which gas do plants take in for photosynthesis?",
+     "options": [{"id": "A", "text": "Oxygen"}, {"id": "B", "text": "Carbon dioxide"},
+                 {"id": "C", "text": "Nitrogen"}, {"id": "D", "text": "Hydrogen"}]},
+    {"number": 6, "type": "mcq",
+     "prompt_text": "What is the capital of India?",
+     "options": [{"id": "A", "text": "Mumbai"}, {"id": "B", "text": "Kolkata"},
+                 {"id": "C", "text": "New Delhi"}, {"id": "D", "text": "Chennai"}]}
   ]
 }
