@@ -21,6 +21,9 @@
   <input id="examtext" size="60" placeholder="Or type here" disabled> <button id="examsend" disabled>Send</button>
   <p id="examsaid"></p>
   <ul id="examreview"></ul>
+  <h3>Status</h3>
+  <p id="statsummary"></p>
+  <table><thead><tr><th>#</th><th>Type</th><th>Status</th></tr></thead><tbody id="statbody"></tbody></table>
 </section>
 <section id="diagram" aria-live="polite" style="border:2px solid #333;padding:8px;margin:8px 0">
   <h2>Diagram</h2>
@@ -131,8 +134,21 @@ function showExam(r) {
   const a = s.answer;
   $("examsaid").textContent = a ? "Answer (verbatim): " + a.verbatim_text
     + (a.parsed_notation ? "  | math: " + a.parsed_notation : "") : "";
+  refreshStatus();
   const listen = $("autolisten").checked && !s.locked ? examListen : null;
   sayThen(r.speak, listen);
+}
+async function refreshStatus() {
+  if (!exam) return;
+  const r = await fetch("/exam/" + exam.session_id + "/status");
+  if (!r.ok) return;
+  const st = await r.json();
+  $("statsummary").textContent = st.summary + " (now at Q" + (st.current + 1) + " of " + st.total + ")";
+  $("statbody").innerHTML = "";
+  st.questions.forEach(q => { const tr = document.createElement("tr");
+    [q.number, q.type, q.status].forEach(v => { const td = document.createElement("td");
+      td.textContent = v; tr.appendChild(td); });
+    $("statbody").appendChild(tr); });
 }
 async function examSay(text) {
   const fd = new FormData(); fd.append("text", text);
