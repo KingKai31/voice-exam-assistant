@@ -6,9 +6,12 @@ from pathlib import Path
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
+from app.capture import router as capture_router
+
 STATIC = Path(__file__).parent / "static"
 
 app = FastAPI(title="voice-exam-assistant")
+app.include_router(capture_router)
 
 
 @app.get("/")

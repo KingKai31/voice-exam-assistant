@@ -6,3 +6,9 @@ services:
     environment:
       # Optional. Leave empty to use browser speech.
       - WISPR_API_KEY=${WISPR_API_KEY:-}
+      - DB_URL=sqlite:////srv/db/exam.db
+      - AUDIO_DIR=/srv/audio_samples
+    volumes:
+      # Raw audio and answers persist on the host for verbatim scoring.
+      - ./audio_samples:/srv/audio_samples
+      - ./db:/srv/db
