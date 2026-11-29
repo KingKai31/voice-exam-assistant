@@ -1,7 +1,7 @@
 # STATE
 
 ## Last done
-Session 7: red-team and hardening, no new features. Fuzzed every endpoint (garbage, empty, 200k chars, injection, huge ids, bad WAV): only crashes were integer overflow on huge ids/question number; fixed (422/404). Added caps (10k chars text, 25 MB audio), blank-answer rejection, DB dir auto-create, pinned requirements (+requirements-dev.txt), .dockerignore, Docker HEALTHCHECK, `make smoke` (scripts/smoke.py boots keyless, checks /health, /, /config). Diagram fixes: single-letter Hinglish labels ("A ek") and "two resistors". Spoken input is data only (no eval/exec/subprocess in app; SVG text escaped). eval/RISKS.md lists remaining weaknesses (internal). 141 tests pass; Docker itself not buildable here, so unverified.
+Live status panel: GET /exam/{id}/status (per question number/type/status in current|confirmed|answered-unconfirmed|skipped|unanswered, plus counts and summary like "2 of 6 done, 1 skipped"). Plain table on the main screen refreshes after every reply. Read-only over existing session state; no answer/parse changes. "Skipped" = unanswered and before the current question (no skip state is stored). Voice announce on navigation not added: the existing spoken reply already reads the new question. 145 tests pass; Docker unverified here.
 
 ## Next step
-Author: run `docker compose up --build` and `make smoke` locally; see eval/RISKS.md.
+Author: run `docker compose up --build` and `make smoke` locally; UI styling comes later; see eval/RISKS.md.

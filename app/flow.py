@@ -120,6 +120,39 @@ def start():
         return _reply(db, s, "start", intro)
 
 
+def _status(db, s):
+    """Per-question progress, read from existing state. 'skipped' = no answer and
+    the user has moved past it (it is before the current question)."""
+    qs = _questions(db, s.id)
+    items = []
+    for i, q in enumerate(qs):
+        a = _latest(db, q.id)
+        if i == s.current:
+            st = "current"
+        elif a is not None:
+            st = "confirmed" if a.confirmed else "answered-unconfirmed"
+        else:
+            st = "skipped" if i < s.current else "unanswered"
+        items.append({"number": q.number, "type": q.type, "status": st,
+                      "answered": a is not None, "confirmed": bool(a and a.confirmed)})
+    done = sum(1 for x in items if x["confirmed"])
+    skipped = sum(1 for x in items if x["status"] == "skipped")
+    summary = f"{done} of {len(items)} done"
+    if skipped:
+        summary += f", {skipped} skipped"
+    return {"session_id": s.id, "current": s.current, "total": len(items),
+            "counts": {"done": done, "skipped": skipped,
+                       "answered_unconfirmed": sum(1 for x in items if x["answered"] and not x["confirmed"]),
+                       "unanswered": sum(1 for x in items if not x["answered"])},
+            "summary": summary, "questions": items}
+
+
+@router.get("/{sid}/status")
+def status(sid: int):
+    with Session(engine()) as db:
+        return _status(db, _session(db, sid))
+
+
 @router.get("/{sid}")
 def state(sid: int):
     with Session(engine()) as db:
