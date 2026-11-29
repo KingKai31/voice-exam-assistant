@@ -58,6 +58,13 @@ def test_confirm_yes(c, word):
     assert c.get(f"/answer/{aid}").json()["confirmed"] is True
 
 
+@pytest.mark.parametrize("word", ["theek hai na", "haan theek hai", "Theek hai na?"])
+def test_confirm_yes_phrase_beats_trailing_na(c, word):
+    aid = c.post("/answer", data={"question_id": qid(c), "transcript": "x"}).json()["id"]
+    r = c.post(f"/answer/{aid}/confirm", data={"reply": word}).json()
+    assert r["confirmed"] is True and r["redo"] is False
+
+
 @pytest.mark.parametrize("word", ["nahi", "na", "galat", "badlo", "No", "repeat", "नहीं", "theek nahi"])
 def test_confirm_no(c, word):
     aid = c.post("/answer", data={"question_id": qid(c), "transcript": "x"}).json()["id"]

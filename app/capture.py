@@ -16,6 +16,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
+from app.mathparse import parse_spoken
 from sqlmodel import Field, Session, SQLModel, create_engine, select
 
 
@@ -44,6 +45,9 @@ class Answer(SQLModel, table=True):
     audio_sha256: str | None = None
     created_at: datetime = Field(default_factory=_now)
     confirmed: bool = False
+    # Derived from verbatim_text by app.mathparse; verbatim_text is never changed.
+    parsed_notation: str | None = None
+    parsed_latex: str | None = None
 
 
 _engine = None
@@ -55,7 +59,17 @@ def engine():
         url = os.getenv("DB_URL", "sqlite:///exam.db")
         _engine = create_engine(url, connect_args={"check_same_thread": False})
         SQLModel.metadata.create_all(_engine)
+        _add_missing_columns(_engine)
     return _engine
+
+
+def _add_missing_columns(eng):
+    """Add new nullable Answer columns to DBs created by older versions."""
+    with eng.begin() as conn:
+        have = {r[1] for r in conn.exec_driver_sql("PRAGMA table_info(answer)")}
+        for col in ("parsed_notation", "parsed_latex"):
+            if col not in have:
+                conn.exec_driver_sql(f"ALTER TABLE answer ADD COLUMN {col} VARCHAR")
 
 
 def reset_engine():
@@ -86,10 +100,12 @@ def classify(reply: str) -> str | None:
     words = set(s.split())
     def hit(vocab):
         return any(p == s or (" " in p and p in s) or p in words for p in vocab)
-    if hit(NO):  # check refusals first so "nahi, theek nahi" never confirms
-        return "no"
+    # YES first so "theek hai na" / "haan theek hai" confirm. "theek nahi"
+    # still refuses: it contains no YES word or phrase.
     if hit(YES):
         return "yes"
+    if hit(NO):
+        return "no"
     return None
 
 
@@ -160,6 +176,20 @@ def answers_for(question_id: int):
     with Session(engine()) as db:
         return db.exec(select(Answer).where(Answer.question_id == question_id)
                        .order_by(Answer.id)).all()
+
+
+@router.post("/answer/{answer_id}/parse")
+def parse_answer(answer_id: int):
+    """Derive notation from verbatim_text into separate fields (null if unparseable)."""
+    with Session(engine()) as db:
+        a = db.get(Answer, answer_id)
+        if a is None:
+            raise HTTPException(404, "Answer not found.")
+        r = parse_spoken(a.verbatim_text) if a.verbatim_text else None
+        a.parsed_notation = r["notation"] if r else None
+        a.parsed_latex = r["latex"] if r else None
+        db.add(a); db.commit(); db.refresh(a)
+        return a
 
 
 @router.post("/answer/{answer_id}/confirm")
