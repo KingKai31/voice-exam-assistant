@@ -41,6 +41,8 @@ class Question(SQLModel, table=True):
     number: int
     prompt_text: str
     type: str = "text"
+    options_json: str | None = None  # MCQ: JSON list of {id, text}
+    skipped: bool = False  # MCQ skipped with no answer stored
 
 
 class Answer(SQLModel, table=True):
@@ -56,6 +58,7 @@ class Answer(SQLModel, table=True):
     parsed_latex: str | None = None
     # SVG written by app.diagram after the spoken spec is confirmed.
     diagram_svg_path: str | None = None
+    option_id: str | None = None  # MCQ: chosen option id, e.g. "B"
 
 
 _engine = None
@@ -76,7 +79,8 @@ def engine():
 def _add_missing_columns(eng):
     """Add columns introduced after a DB was first created."""
     new = {"answer": {"parsed_notation": "VARCHAR", "parsed_latex": "VARCHAR",
-                      "diagram_svg_path": "VARCHAR"},
+                      "diagram_svg_path": "VARCHAR", "option_id": "VARCHAR"},
+           "question": {"options_json": "VARCHAR", "skipped": "BOOLEAN NOT NULL DEFAULT 0"},
            "examsession": {"locked": "BOOLEAN NOT NULL DEFAULT 0",
                            "current": "INTEGER NOT NULL DEFAULT 0",
                            "reviewing": "BOOLEAN NOT NULL DEFAULT 0",

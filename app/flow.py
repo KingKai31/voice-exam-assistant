@@ -8,6 +8,7 @@ An answer that is exactly a command phrase ("next") is taken as the command.
 After the second "jama karo" the session is locked: no more answers or edits.
 """
 import json
+import logging
 import os
 import unicodedata
 from pathlib import Path
@@ -15,8 +16,10 @@ from pathlib import Path
 from fastapi import APIRouter, Form, HTTPException
 from sqlmodel import Session, select
 
+from app.mcq import choose, is_skip, parse_options, spoken_options
 from app.capture import check_text, Answer, ExamSession, Question, apply_parse, classify, engine
 
+log = logging.getLogger("exam")
 PAPER = Path(__file__).parent.parent / "data" / "sample_paper.json"
 
 # Exact-match command phrases (after lowercasing and dropping punctuation).
@@ -75,8 +78,9 @@ def _review(db, qs):
     out = []
     for q in qs:
         a = _latest(db, q.id)
-        out.append({"number": q.number, "answered": a is not None,
-                    "status": "confirmed" if a and a.confirmed else "unconfirmed"})
+        status = ("confirmed" if a and a.confirmed else "unconfirmed" if a
+                  else "skipped" if q.skipped else "unconfirmed")
+        out.append({"number": q.number, "answered": a is not None, "status": status})
     return out
 
 
@@ -87,13 +91,18 @@ def _state(db, s):
     return {"session_id": s.id, "locked": s.locked, "reviewing": s.reviewing,
             "current": s.current, "total": len(qs),
             "question": {"id": q.id, "number": q.number, "type": q.type,
-                         "prompt_text": q.prompt_text},
+                         "prompt_text": q.prompt_text,
+                         "options": parse_options(q.options_json), "skipped": q.skipped},
             "answer": a.model_dump(mode="json") if a else None,
             "pending_answer_id": s.pending_answer_id, "review": _review(db, qs)}
 
 
 def _say_question(qs, i):
-    return f"Question {qs[i].number} of {len(qs)}. {qs[i].prompt_text}"
+    q = qs[i]
+    out = f"Question {q.number} of {len(qs)}. {q.prompt_text}"
+    if q.type == "mcq":
+        out += " " + spoken_options(parse_options(q.options_json))
+    return out
 
 
 def _say_review(review):
@@ -113,7 +122,8 @@ def start():
         s = ExamSession(); db.add(s); db.commit(); db.refresh(s)
         for item in paper["questions"]:
             db.add(Question(session_id=s.id, number=item["number"],
-                            prompt_text=item["prompt_text"], type=item.get("type", "text")))
+                            prompt_text=item["prompt_text"], type=item.get("type", "text"),
+                            options_json=json.dumps(item["options"]) if item.get("options") else None))
         db.commit()
         qs = _questions(db, s.id)
         intro = f"{paper['title']}. {len(qs)} questions. " + _say_question(qs, 0)
@@ -144,6 +154,8 @@ def _command(db, s, intent):
         if a is None or not a.verbatim_text:
             return "No answer yet for this question."
         status = "confirmed" if a.confirmed else "not confirmed"
+        if a.option_id:
+            return f"You chose option {a.option_id}. It is {status}."
         return f"Your answer: {a.verbatim_text}. It is {status}."
     # submit: first time opens review, second time locks.
     if s.locked:
@@ -156,6 +168,15 @@ def _command(db, s, intent):
     return "Exam submitted and locked. No further changes are possible."
 
 
+def _skip(db, s, q, qs):
+    q.skipped = True; db.add(q)
+    log.info("question %s skipped (session %s)", q.number, s.id)
+    if s.current + 1 < len(qs):
+        s.current += 1; s.reviewing = False
+        return f"Skipped question {q.number}. " + _say_question(qs, s.current)
+    return f"Skipped question {q.number}. This is the last question. Say jama karo to submit."
+
+
 @router.post("/{sid}/say")
 def say(sid: int, text: str = Form(...)):
     """text is the raw transcript; an answer is stored exactly as received."""
@@ -164,6 +185,11 @@ def say(sid: int, text: str = Form(...)):
         s = _session(db, sid)
         if not text.strip():
             return _reply(db, s, None, "I did not hear anything. Please say it again.")
+        qs0 = _questions(db, s.id)
+        q0 = qs0[min(s.current, len(qs0) - 1)] if qs0 else None
+        mcq = q0 is not None and q0.type == "mcq" and not s.locked
+        if mcq and s.pending_answer_id is None and is_skip(_norm(text)):
+            return _reply(db, s, "skip", _skip(db, s, q0, qs0))
         intent = intent_of(text)
         if intent:
             return _reply(db, s, intent, _command(db, s, intent))
@@ -185,6 +211,18 @@ def say(sid: int, text: str = Form(...)):
             raise HTTPException(409, "This exam has no questions.")
         q = qs[min(s.current, len(qs) - 1)]
         a = Answer(question_id=q.id, verbatim_text=text)
+        if q.type == "mcq":
+            opts = parse_options(q.options_json)
+            oid = choose(_norm(text), opts)
+            if oid is None:
+                return _reply(db, s, "reask", "I did not catch which option. Say option A, B, C or D, "
+                              "or say skip.")
+            a.option_id = oid
+            q.skipped = False; db.add(q)
+            db.add(a); db.commit(); db.refresh(a)
+            s.pending_answer_id, s.reviewing = a.id, False
+            return _reply(db, s, "answer", f"You chose option {oid}. "
+                          "Say haan to confirm, or nahi to answer again.")
         apply_parse(a)
         db.add(a); db.commit(); db.refresh(a)
         s.pending_answer_id, s.reviewing = a.id, False
