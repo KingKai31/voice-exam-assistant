@@ -5,7 +5,7 @@ All test sets are SYNTHETIC (hand-written, in eval/data). Deterministic, keyless
 | Metric | Value | N |
 |---|---|---|
 | Math-parse accuracy | 100.0% | 35 |
-| Diagram-parse accuracy | 88.2% | 17 |
+| Diagram-parse accuracy | 100.0% | 17 |
 | Command-intent accuracy | 100.0% | 16 |
 | Confirm-mapping accuracy | 100.0% | 12 |
 | Verbatim WER (lower is better) | 8.6% | 116 |

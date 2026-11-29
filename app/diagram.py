@@ -96,7 +96,7 @@ def _graph(orig, low):
             items.append({"label": " ".join(label), "value": float(t), "text": t})
             label, j = [], k
             continue
-        if low[j] not in FILL:
+        if low[j] not in FILL or (low[j] == "a" and not label and _num(low, j + 1)[0] is not None):
             label.append(orig[j][:1].upper() + orig[j][1:])
         j += 1
     if label:
@@ -323,6 +323,8 @@ def _circle(low):
 PARTS = {"battery": "battery", "cell": "battery", "resistor": "resistor",
          "resistance": "resistor", "bulb": "bulb", "lamp": "bulb", "switch": "switch",
          "key": "switch"}
+PLURAL = {"resistors": "resistor", "bulbs": "bulb", "lamps": "bulb", "cells": "battery",
+          "batteries": "battery", "switches": "switch"}
 VALUE_UNIT = {"volt": "V", "volts": "V", "v": "V", "ohm": "Ω", "ohms": "Ω"}
 
 
@@ -331,6 +333,13 @@ def _circuit(low):
         raise DiagramError("Only series circuits are supported.")
     parts, j = [], 0
     while j < len(low):
+        t, k = _num(low, j)
+        if t is not None and k < len(low) and low[k] in PLURAL:
+            if not t.isdigit() or not 1 <= int(t) <= 6:
+                raise DiagramError("Please name at most 6 parts.")
+            parts += [{"kind": PLURAL[low[k]]} for _ in range(int(t))]
+            j = k + 1
+            continue
         kind = PARTS.get(low[j])
         if not kind:
             j += 1; continue

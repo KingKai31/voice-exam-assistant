@@ -16,6 +16,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
+from pydantic import Field as PField
 from app.mathparse import extract_math
 from sqlmodel import Field, Session, SQLModel, create_engine, select
 
@@ -64,6 +65,8 @@ def engine():
     global _engine
     if _engine is None:
         url = os.getenv("DB_URL", "sqlite:///exam.db")
+        if url.startswith("sqlite:///") and ":memory:" not in url:
+            Path(url[len("sqlite:///"):]).parent.mkdir(parents=True, exist_ok=True)
         _engine = create_engine(url, connect_args={"check_same_thread": False})
         SQLModel.metadata.create_all(_engine)
         _add_missing_columns(_engine)
@@ -137,10 +140,20 @@ def classify(reply: str) -> str | None:
 router = APIRouter()
 
 
+MAX_TEXT = 10_000          # characters in one spoken answer
+MAX_AUDIO = 25 * 1024 * 1024  # bytes in one upload
+
+
+def check_text(text):
+    """Reject over-long input with a clear message (data is never executed)."""
+    if text is not None and len(text) > MAX_TEXT:
+        raise HTTPException(413, f"Answer too long (max {MAX_TEXT} characters).")
+
+
 class QuestionIn(BaseModel):
-    prompt_text: str
-    number: int = 1
-    session_id: int | None = None
+    prompt_text: str = PField(max_length=MAX_TEXT)
+    number: int = PField(1, ge=0, le=100_000)
+    session_id: int | None = PField(None, ge=1, le=2**31 - 1)
 
 
 @router.post("/question")
@@ -161,11 +174,16 @@ async def create_answer(question_id: int = Form(...),
                         transcript: str | None = Form(None),
                         audio: UploadFile | None = File(None)):
     """Store a new Answer row. Redo = call again; older rows are never touched."""
-    if not transcript and audio is None:
+    check_text(transcript)
+    if not (transcript and transcript.strip()) and audio is None:
         raise HTTPException(400, "Provide a transcript and/or a 16kHz WAV file.")
+    if not 1 <= question_id <= 2**31 - 1:
+        raise HTTPException(404, "Question not found.")
     path = sha = None
     if audio is not None:
-        data = await audio.read()
+        data = await audio.read(MAX_AUDIO + 1)
+        if len(data) > MAX_AUDIO:
+            raise HTTPException(413, "Audio too large (max 25 MB).")
         try:
             with wave.open(io.BytesIO(data)) as w:
                 rate = w.getframerate()

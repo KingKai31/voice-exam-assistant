@@ -4,8 +4,9 @@ import wave
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 
+from app.capture import check_text
 from app.capture import router as capture_router
 from app.diagram import router as diagram_router
 from app.flow import router as flow_router
@@ -16,6 +17,11 @@ app = FastAPI(title="voice-exam-assistant")
 app.include_router(capture_router)
 app.include_router(flow_router)
 app.include_router(diagram_router)
+
+
+@app.exception_handler(OverflowError)
+async def _too_big(request, exc):
+    return JSONResponse({"detail": "Number too large."}, status_code=422)
 
 
 @app.get("/")
@@ -35,6 +41,7 @@ def config():
 
 @app.post("/intake")
 async def intake(transcript: str | None = Form(None), audio: UploadFile | None = File(None)):
+    check_text(transcript)
     if transcript and transcript.strip():
         return {"received": True, "transcript": transcript.strip()}
     if audio is None:
