@@ -17,6 +17,14 @@
 <textarea id="text" rows="5" cols="60"></textarea><br>
 <button id="send">Send</button>
 <pre id="out"></pre>
+<div id="confirmbox" hidden>
+  <p>Your exact words:</p>
+  <pre id="verbatim" style="border:1px solid #999;padding:4px;white-space:pre-wrap"></pre>
+  <button id="speakconfirm">Speak confirmation</button>
+  <button id="yes">Confirm</button>
+  <button id="redo">Redo</button>
+  <span id="cstatus"></span>
+</div>
 <script>
 const $ = id => document.getElementById(id);
 fetch("/config").then(r => r.json()).then(c => {
@@ -35,21 +43,53 @@ $("rec").onclick = () => {
   rec.onresult = e => {
     let interim = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
-      if (e.results[i].isFinal) finalText += e.results[i][0].transcript + " ";
+      // Engine segments are concatenated as-is; no trimming or cleanup (verbatim).
+      if (e.results[i].isFinal) finalText += e.results[i][0].transcript;
       else interim += e.results[i][0].transcript;
     }
     $("live").textContent = finalText + interim;
-    $("text").value = finalText.trim();
+    $("text").value = finalText;
   };
   rec.onerror = e => { $("speechstatus").textContent = "Speech error: " + e.error; };
   rec.onend = () => { on = false; $("rec").textContent = "Record"; };
   rec.start(); on = true; $("rec").textContent = "Stop";
 };
 
+// Read-back loop. The exact stored text (never a cleaned version) is shown and spoken.
+let qid = null, aid = null;
+fetch("/question", { method: "POST", headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ prompt_text: "Question 1" }) }).then(r => r.json()).then(q => { qid = q.id; });
+
+function say(t) {
+  if (!window.speechSynthesis) return;
+  const u = new SpeechSynthesisUtterance(t); u.lang = $("lang").value; speechSynthesis.speak(u);
+}
+
 $("send").onclick = async () => {
-  const fd = new FormData(); fd.append("transcript", $("text").value);
-  const r = await fetch("/intake", { method: "POST", body: fd });
-  $("out").textContent = JSON.stringify(await r.json(), null, 2);
+  const fd = new FormData(); fd.append("question_id", qid); fd.append("transcript", $("text").value);
+  const a = await (await fetch("/answer", { method: "POST", body: fd })).json();
+  if (!a.id) { $("out").textContent = JSON.stringify(a); return; }
+  aid = a.id;
+  const back = await (await fetch("/answer/" + aid)).json();
+  $("verbatim").textContent = back.verbatim_text;
+  $("confirmbox").hidden = false; $("cstatus").textContent = "Is this correct? Say haan / nahi.";
+  say(back.verbatim_text);
+};
+
+async function sendConfirm(reply) {
+  const fd = new FormData(); fd.append("reply", reply);
+  const r = await (await fetch("/answer/" + aid + "/confirm", { method: "POST", body: fd })).json();
+  if (r.confirmed) $("cstatus").textContent = "Confirmed.";
+  else if (r.redo) { $("cstatus").textContent = "Not confirmed. Record again."; $("text").value = ""; $("live").textContent = ""; }
+  else $("cstatus").textContent = "Did not understand \"" + reply + "\". Say haan or nahi.";
+}
+$("yes").onclick = () => sendConfirm("yes");
+$("redo").onclick = () => sendConfirm("no");
+$("speakconfirm").onclick = () => {
+  if (!SR) { $("cstatus").textContent = "Browser speech not supported; use the buttons."; return; }
+  const c = new SR(); c.lang = $("lang").value;
+  c.onresult = e => sendConfirm(e.results[0][0].transcript);
+  c.start();
 };
 </script>
 </body>
