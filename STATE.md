@@ -1,6 +1,9 @@
 # STATE
 
 ## Last done
+Fixed a false self-check failure ("no answer row") on instantly locked MCQ answers: the check now verifies the saved, locked row. 387 tests pass. Committed on branch fix-mcq-self-check. Demo video re-recorded with the fix.
+
+Earlier:
 Added .env.example (WISPR_API_KEY, LLM_API_KEY, EXAM_BASE_MINUTES, COMPENSATORY_MIN_PER_HOUR; all optional, blank).
 
 Previously:

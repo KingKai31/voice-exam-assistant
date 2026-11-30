@@ -46,6 +46,14 @@ def test_mcq_reads_options_and_confirms(c):  # noqa: F811
     assert "option B" in say(c, sid, "jawaab suno").json()["speak"]
 
 
+def test_mcq_lock_passes_self_check(c):  # noqa: F811
+    sid = start(c)["state"]["session_id"]
+    to_mcq(c, sid)
+    for heard in ("I think it is b", "option c"):  # first answer, then a change
+        check = say(c, sid, heard).json()["trace"]["verification"]
+        assert check["ok"] is True and "locked as option" in check["detail"]
+
+
 def test_mcq_change_replaces(c):  # noqa: F811
     sid = start(c)["state"]["session_id"]
     to_mcq(c, sid)
