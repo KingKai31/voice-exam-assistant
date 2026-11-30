@@ -1,8 +1,7 @@
 # STATE
 
 ## Last done
-Main view re-themed dark (near-black with pink/plum/blue glows, light text); the active question is the single white card (black/gray text, blue glow), other cards are dark glass. Intro, logic and log unchanged. (Earlier:)
-SwarLekh UI restyle of /paper (app/static/paper.html only; server and flow logic untouched). One-time skippable intro (crimson/sky, white text, remembered in localStorage), zoom into main (flamingo/plum, black text), card-swap between steps, small bottom-right agent log, glowing cursor with label. Start reads title, question count and the 3 kinds aloud, then waits for a spoken command (first MCQ / theory question / numerical / agla / question N) before opening a question via /goto. Answer, parse, confirm, lock unchanged. Live region, keyboard keys, typed fallback, reduced-motion kept. 193 tests pass; browser smoke OK without speech APIs; Docker not buildable here.
+Full UI redesign of /paper (app/static/paper.html only; server and flow logic untouched). New SwarLekh logo (waveform "S" ending in a pen nib; inline SVG, header mark, favicon). Narrated 7-beat intro: two iridescent figures with papers, beam, count-up to "50 lakh+", logo draw-in, tagline; ambient pad and cues via WebAudio, mute, Skip, Replay, word-by-word captions, play-gate for browser audio rules, remembered in localStorage, skipped under reduced motion. Light premium main view (flamingo-to-white, faint grid, blue glow, white paper card with 3D tilt, previous/next peeks, slim status pill, language and voice pickers, small agent log, glowing cursor). Voice: best neural voice auto-picked, rate .95, sentence pauses. Copy follows the brief; exam title is read from the paper. 193 tests pass; browser smoke OK without speech APIs; Docker not buildable here.
 
 ## Next step
-Author: `docker compose up --build`, open /paper in Chrome, verify voice flow. Confirm or replace the intro stat "27 lakh+ [verify figure]".
+Author: `docker compose up --build`, open /paper in Chrome (intro sound and voices cannot be checked headless), try the voice flow. Add SPLINE.txt to use a Spline hero later (not wired yet).
