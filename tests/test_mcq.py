@@ -39,7 +39,7 @@ def test_mcq_reads_options_and_confirms(c):  # noqa: F811
     assert "Option A: Oxygen." in r["speak"] and "Option B: Carbon dioxide." in r["speak"]
     assert r["state"]["question"]["type"] == "mcq"
     r = say(c, sid, "vikalp do").json()
-    assert r["speak"].startswith("You chose option B.") and "haan" in r["speak"]
+    assert r["speak"].startswith("You chose option B.") and "yes" in r["speak"]
     a = r["state"]["answer"]
     assert a["option_id"] == "B" and a["verbatim_text"] == "vikalp do"
     r = say(c, sid, "haan").json()
@@ -71,7 +71,7 @@ def test_mcq_skip(c, phrase):  # noqa: F811
     to_mcq(c, sid)
     r = say(c, sid, phrase).json()
     assert r["intent"] == "skip" and r["state"]["current"] == 5
-    assert "Question 6 of 6" in r["speak"]
+    assert "Question 6 of 7" in r["speak"]
     rev = say(c, sid, "jama karo").json()["state"]["review"]
     assert rev[4] == {"number": 5, "answered": False, "status": "skipped"}
 

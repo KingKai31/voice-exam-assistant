@@ -104,6 +104,11 @@ def _graph(orig, low):
     if not items:
         raise DiagramError("I did not hear any labelled values. Say for example: "
                            "bar graph, Monday ten, Tuesday twenty.")
+    merged = {}  # a repeated label is a spoken correction: the last value wins, order is kept
+    for it in items:
+        old = merged.setdefault(it["label"].lower(), it)
+        old["value"], old["text"] = it["value"], it["text"]
+    items = list(merged.values())
     if len(items) > 12:
         raise DiagramError("Please give at most 12 values.")
     return {"type": kind, "items": items}
@@ -586,6 +591,24 @@ def _spec_or_422(a):
         return parse_description(a.verbatim_text)
     except DiagramError as e:
         raise HTTPException(422, str(e))
+
+
+def save_diagram(a):
+    """Render the answer's spec to DIAGRAM_DIR and return the path (used by the voice flow)."""
+    path = diagram_dir() / f"answer_{a.id}.svg"
+    path.write_text(render_svg(parse_description(a.verbatim_text)), encoding="utf-8")
+    return str(path)
+
+
+@router.get("/answer/{answer_id}/diagram/preview.svg")
+def diagram_rough_preview(answer_id: int):
+    """Rough preview of the current spoken description (nothing is saved)."""
+    from fastapi.responses import Response
+    with Session(engine()) as db:
+        a = db.get(Answer, answer_id)
+        if a is None:
+            raise HTTPException(404, "Answer not found.")
+        return Response(render_svg(_spec_or_422(a)), media_type="image/svg+xml")
 
 
 @router.post("/answer/{answer_id}/diagram")

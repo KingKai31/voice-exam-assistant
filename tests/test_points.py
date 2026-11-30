@@ -39,7 +39,7 @@ def test_flow_points_verbatim_and_readback(c):  # noqa: F811
     assert r["intent"] == "answer"
     assert r["speak"].startswith("Point one: Plants make FOOD using sunlight. "
                                  "Point two: oxygen is released.")
-    assert "haan" in r["speak"]
+    assert "yes" in r["speak"]
     a = r["state"]["answer"]
     assert json.loads(a["points_json"]) == ["Plants make FOOD using sunlight", "oxygen is released"]
     assert a["verbatim_text"] == ("point one Plants make FOOD using sunlight "
