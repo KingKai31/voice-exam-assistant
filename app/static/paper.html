@@ -5,11 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SwarLekh - Live Exam Paper</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='11' fill='white'/><path d='M33 14C33 8 15 8 15 17C15 25 33 24 33 32C33 38 27 40 21 39' fill='none' stroke='%23A5467C' stroke-width='5' stroke-linecap='round'/><path d='M24 34.6V43.4L12.6 39z' fill='%23004AFD'/></svg>">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700;800&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;1,9..144,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
 <style>
 :root{--plum:#A5467C;--blue:#004AFD;--flamingo:#FAC7E1;--ink:#141414;--gray:#5a5a5a;--line:rgba(20,20,20,.1);
-  --serif:"Fraunces",Georgia,serif;--sans:"Sora",system-ui,sans-serif}
+  --serif:Georgia,"Times New Roman",serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden;font-family:var(--sans);color:var(--ink)}
 button,select,input{font:inherit;color:var(--ink)}
@@ -198,6 +197,9 @@ select{max-width:190px}
 .ans{margin-top:16px;min-height:4.8em;padding:12px 16px;white-space:pre-wrap;border-radius:14px;border:1px dashed rgba(20,20,20,.25);font-family:var(--serif);font-size:19px;line-height:1.7;color:var(--ink);
   background:repeating-linear-gradient(transparent 0 1.6em,rgba(20,20,20,.08) 1.6em calc(1.6em + 1px)),#fcfcfd}
 .ans:empty::before{content:attr(data-ph);color:var(--gray);font-style:italic}
+.ans .eq{font-size:1.35em;line-height:1.6;padding:10px 0;overflow-x:auto;overflow-y:hidden;white-space:normal}
+.ans .heard{margin-top:6px;font-family:var(--sans);font-size:13px;line-height:1.4;color:var(--gray)}
+.ans .heard.quiet{font-style:italic}
 .ans .interim{color:var(--gray);font-style:italic}
 .ans.confirmed{border:2px solid var(--blue);background-color:rgba(0,74,253,.03)}
 .badge{display:inline-block;margin-top:14px;font-size:12px;font-weight:600;padding:4px 14px;border-radius:999px;background:rgba(20,20,20,.07);color:var(--ink)}
@@ -354,7 +356,7 @@ select{max-width:190px}
   <div class="dock">
     <div class="row">
       <label for="cand" class="sr">Candidate ID</label>
-      <input type="text" class="in" id="cand" maxlength="64" autocomplete="off" placeholder="Candidate ID">
+      <input type="text" class="in" id="cand" maxlength="64" autocomplete="off" aria-label="Candidate ID, optional" placeholder="ID (optional)">
       <button class="btn primary" id="start" accesskey="b">Start exam</button>
       <button class="btn" id="listen" accesskey="s" disabled aria-pressed="false">Start listening</button>
       <button class="btn" id="stopread" disabled>Stop reading</button>
@@ -372,6 +374,9 @@ select{max-width:190px}
 <div id="cursor" aria-hidden="true"><div class="pt"></div><div class="tag" id="ctag">…</div></div>
 <div id="announce" class="sr" aria-live="assertive"></div>
 
+<script src="/static/vendor/katex/katex.min.js"></script>
+<script src="/static/vendor/katex/mhchem.min.js"></script>
+<script src="/static/vendor/katex/render-a11y-string.min.js"></script>
 <script src="/static/audio.js"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -731,6 +736,23 @@ function showOverview(p) {
       <div class="ask">${esc(u("ask"))}</div><p class="hint">${esc(u("hint"))}</p>`;
   });
 }
+const MATHQ = new Set(["math", "numerical", "chemistry"]);
+/* Equation as primary content: KaTeX htmlAndMathml (visual + MathML) wrapped in role="math" with a spoken aria-label.
+   Anything that cannot be rendered falls back to the words, quietly: no LaTeX source and no KaTeX error is ever shown. */
+function mathBlock(a) {
+  const words = a.text || "", heard = `<div class="heard">heard as: ${esc(words)}</div>`;
+  const quiet = `<div class="heard quiet">kept your words — couldn’t format this one</div>`;
+  try {
+    const m = a.math;
+    if (m && m.latex && window.katex) {
+      const html = katex.renderToString(m.latex, { output: "htmlAndMathml", throwOnError: true, strict: "ignore", trust: false });
+      let label = m.spoken;
+      if (!label) { const d = window.default, ra = window.renderA11yString || (typeof d === "function" ? d : d && d.default); label = ra ? ra(m.latex, {}) : ""; }
+      if (label) return { html: `<div class="eq" role="math" aria-label="${esc(label)}">${html}</div>${heard}` };
+    }
+  } catch (e) { /* fall through to words */ }
+  return { html: `${esc(words)}${quiet}` };
+}
 function fillQuestion(card, q) {
   const a = q.answer, k = kindOf(q);
   const how = { mcq: u("howMcq"), math: u("howMath"), diagram: u("howDiagram"), theory: u("howTheory") }[k];
@@ -739,13 +761,15 @@ function fillQuestion(card, q) {
   if (q.options && q.options.length) h += '<div class="opts">' + q.options.map(o => `<div class="opt${a && a.option_id === o.id ? " sel" : ""}"><i>${esc(o.id)}</i><span>${esc(o.text)}</span></div>`).join("") + "</div>";
   if (k === "diagram") {
     const url = a && a.diagram_url;
-    h += `<figure class="dg">${url ? `<img src="${esc(url)}?v=${(a.text || "").length}${a.diagram_saved ? "s" : "p"}" alt="${esc(u("dgAlt"))}">`
+    h += `<figure class="dg">${url ? `<img src="${esc(url)}?v=${(a.text || "").length}${a.diagram_saved ? "s" : "p"}" alt="${esc(a.diagram_alt || u("dgAlt"))}">`
         + `<figcaption>${esc(a.diagram_saved ? u("dgSaved") : u("dgRough"))}</figcaption>` : ""}</figure>`;
   }
   let txt = "";
   if (a) { if (a.option_id) txt = "Chosen: " + a.option_id; else if (a.points && a.points.length) txt = a.points.map((p, i) => (i + 1) + ". " + p).join("\n"); else txt = a.text || "";
-           if (a.notation) txt += "\nMath: " + a.notation; }
-  h += `<div class="ans${a && a.confirmed ? " confirmed" : ""}" role="group" aria-label="Your answer" data-ph="${esc(u("ph"))}">${esc(txt)}${interim ? `<span class="interim">${txt ? " " : ""}${esc(interim)}</span>` : ""}</div>`;
+           if (a.notation && !MATHQ.has(q.type)) txt += "\nMath: " + a.notation; }
+  let body = esc(txt);
+  if (MATHQ.has(q.type) && a && a.text && !a.option_id) { const m = mathBlock(a); body = m.html; }
+  h += `<div class="ans${a && a.confirmed ? " confirmed" : ""}" role="group" aria-label="Your answer" data-ph="${esc(u("ph"))}">${body}${interim ? `<span class="interim">${txt ? " " : ""}${esc(interim)}</span>` : ""}</div>`;
   h += `<span class="badge">${a ? (a.confirmed ? u("locked") : a.dictating ? u("dictating") : u("written")) : esc(q.status)}</span>`;
   card.classList.add("active"); card.innerHTML = h;
 }
@@ -888,7 +912,6 @@ function enableExam() {
 $("start").onclick = async () => {
   if (sid) return;
   const cand = $("cand").value.trim();
-  if (!cand) { note("Enter your candidate ID first."); $("cand").focus(); return; }
   $("start").disabled = true;
   present("loader", el => { el.innerHTML = `<div style="text-align:center;padding:20px 0"><div class="loader" style="margin:0 auto 22px"></div><p class="lead" style="margin-top:0">${esc(u("reading"))}</p></div>`; });
   addlog("Paper received"); note(u("reading"));
@@ -896,7 +919,7 @@ $("start").onclick = async () => {
   const res = await fetch("/exam/start", { method: "POST", body: fd, headers: ss.get(TOKEN_KEY) ? { Authorization: "Bearer " + ss.get(TOKEN_KEY) } : {} });
   const r = await res.json();
   if (!res.ok) { $("start").disabled = false; showWelcome(); speak(typeof r.detail === "string" ? r.detail : "Could not start the exam.", null); return; }
-  sid = r.token; ss.set(TOKEN_KEY, sid); ss.set(CAND_KEY, cand);
+  sid = r.token; ss.set(TOKEN_KEY, sid); ss.set(CAND_KEY, (r.state && r.state.candidate_id) || cand);
   await startMic(); enableExam();
   await refresh();
   const token = ++reading; $("stopread").disabled = false;

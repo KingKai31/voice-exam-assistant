@@ -12,9 +12,9 @@ from sqlmodel import Session
 
 from app import timer
 from app.capture import engine
-from app.flow import (POINT_TYPES, _latest, _questions, _reply, _say_question, _session,
+from app.flow import (math_view, POINT_TYPES, _latest, _questions, _reply, _say_question, _session,
                       _before, _status, load_paper, trace_turn)
-from app.diagram import DiagramError, parse_description
+from app.diagram import DiagramError, describe, parse_description
 from app.i18n import lang_of
 from app.mcq import parse_options
 
@@ -35,12 +35,21 @@ def _diagram_url(a):
     return f"/answer/{a.id}/diagram/preview.svg"
 
 
+def _diagram_alt(a):
+    try:
+        return describe(parse_description(a.verbatim_text or ""))
+    except DiagramError:
+        return None
+
+
 def _answer_view(a, dictating, qtype=None):
     if a is None:
         return None
     return {"diagram_url": _diagram_url(a) if qtype == "diagram" and a.verbatim_text else None,
+            "diagram_alt": _diagram_alt(a) if qtype == "diagram" else None,
             "diagram_saved": bool(a.diagram_svg_path),"text": a.verbatim_text, "points": json.loads(a.points_json) if a.points_json else None,
             "option_id": a.option_id, "notation": a.parsed_notation,
+            "math": math_view(qtype, a),
             "confirmed": a.confirmed, "dictating": dictating}
 
 
