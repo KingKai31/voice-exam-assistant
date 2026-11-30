@@ -10,6 +10,7 @@ from app.capture import check_text
 from app.capture import router as capture_router
 from app.diagram import router as diagram_router
 from app.flow import router as flow_router
+from app.paper import router as paper_router
 
 STATIC = Path(__file__).parent / "static"
 
@@ -17,6 +18,7 @@ app = FastAPI(title="voice-exam-assistant")
 app.include_router(capture_router)
 app.include_router(flow_router)
 app.include_router(diagram_router)
+app.include_router(paper_router)
 
 
 @app.exception_handler(OverflowError)
@@ -27,6 +29,11 @@ async def _too_big(request, exc):
 @app.get("/")
 def index():
     return FileResponse(STATIC / "index.html")
+
+
+@app.get("/paper")
+def paper_page():
+    return FileResponse(STATIC / "paper.html")
 
 
 @app.get("/health")

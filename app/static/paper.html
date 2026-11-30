@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Exam Paper</title>
+<style>
+  :root { --ink:#000; --paper:#fffdf5; --bg:#0b0b14; --hi:#ffd400; --lock:#0a6b2d; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:#fff; font:22px/1.5 Georgia, "Times New Roman", serif; }
+  a, button, input, select, textarea { font:inherit; }
+  :focus-visible { outline:4px solid var(--hi); outline-offset:3px; }
+  header { position:sticky; top:0; z-index:5; background:#000; border-bottom:4px solid var(--hi); padding:8px 16px; }
+  header .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  button { background:var(--hi); color:#000; border:3px solid #fff; border-radius:8px; padding:8px 16px; cursor:pointer; font-weight:bold; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  select, input[type=text] { background:#fff; color:#000; border:3px solid var(--hi); border-radius:8px; padding:6px 10px; }
+  #pos { font-weight:bold; font-size:1.15em; }
+  #bar { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+  .chip { min-width:2.4em; text-align:center; padding:2px 8px; border:3px solid #fff; border-radius:999px; font-weight:bold; background:#222; }
+  .chip.current { background:var(--hi); color:#000; }
+  .chip.confirmed { background:var(--lock); }
+  .chip.answered-unconfirmed { background:#1c4fa3; }
+  .chip.skipped { background:#8a1c1c; }
+  #typed { margin-top:6px; display:flex; gap:8px; flex-wrap:wrap; }
+  #typed input { flex:1; min-width:12em; }
+  #note { min-height:1.5em; color:#ffe680; }
+  /* The stage is the "camera": perspective is set here, cards move in depth. */
+  #stage { height:calc(100vh - 230px); min-height:360px; overflow-y:auto; perspective:1100px; perspective-origin:50% 40%; padding:24px 12px 60vh; scroll-behavior:smooth; }
+  #sheet { max-width:820px; margin:0 auto; transform-style:preserve-3d; }
+  .page-head { background:var(--paper); color:var(--ink); border:3px solid #000; border-radius:6px; padding:18px 26px; margin-bottom:22px; text-align:center; }
+  .page-head h1 { margin:0 0 6px; font-size:1.7em; }
+  .page-head p { margin:0; }
+  .q { background:var(--paper); color:var(--ink); border:3px solid #000; border-radius:6px; padding:18px 26px; margin-bottom:26px;
+       transform-origin:50% 50%; transform:translateZ(-70px) scale(.93); opacity:.6; filter:saturate(.7);
+       transition:transform .7s cubic-bezier(.2,.8,.2,1), opacity .5s, box-shadow .5s, filter .5s; }
+  .q.focused { transform:translateZ(60px) scale(1.06) rotateX(-1.5deg); opacity:1; filter:none; border:6px solid var(--hi);
+               box-shadow:0 24px 50px rgba(0,0,0,.7), 0 0 0 4px #000; }
+  .q.locked { border-color:var(--lock); }
+  .q h2 { margin:0 0 8px; font-size:1.15em; }
+  .q .type { font-size:.7em; text-transform:uppercase; letter-spacing:.08em; background:#000; color:#fff; border-radius:4px; padding:1px 8px; margin-left:8px; }
+  .opts { list-style:none; padding:0; margin:8px 0; }
+  .opts li { border:2px solid #000; border-radius:6px; padding:4px 10px; margin:4px 0; }
+  .opts li.chosen { background:#000; color:#fff; font-weight:bold; }
+  .ans { min-height:5.5em; margin-top:10px; padding:8px 12px; white-space:pre-wrap; border:2px dashed #000; border-radius:6px;
+         font:italic 1.1em "Segoe Print","Bradley Hand","Comic Sans MS",cursive; background:
+         repeating-linear-gradient(transparent 0 1.7em, #9ab 1.7em calc(1.7em + 1px)); }
+  .ans .interim { color:#444; opacity:.75; }
+  .ans.confirmed { border:3px solid var(--lock); background-color:#e7f6ec; }
+  .badge { display:inline-block; margin-top:6px; font:bold .75em sans-serif; padding:2px 10px; border-radius:999px; background:#444; color:#fff; }
+  .badge.confirmed { background:var(--lock); }
+  #announce { position:absolute; left:-9999px; }
+  @media (prefers-reduced-motion: reduce) {
+    #stage { scroll-behavior:auto; }
+    .q, .q.focused { transition:none; transform:none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <button id="start" accesskey="b">Start exam (reads paper aloud)</button>
+    <button id="listen" accesskey="s" disabled aria-pressed="false">Start listening</button>
+    <button id="stopread" disabled>Stop reading</button>
+    <label>Language <select id="lang"><option value="en-IN" selected>en-IN</option><option value="hi-IN">hi-IN</option></select></label>
+    <span id="pos" aria-live="polite">Not started</span>
+    <span id="summary"></span>
+  </div>
+  <div id="bar" aria-label="Question progress"></div>
+  <div id="typed">
+    <label for="textin" class="sr" style="position:absolute;left:-9999px">Type an answer or a command</label>
+    <input type="text" id="textin" placeholder="Type an answer or command (agla, pichla, dohrao, question 3, theory question, jama karo)" disabled>
+    <button id="send" disabled>Send</button>
+  </div>
+  <div id="note" role="status"></div>
+  <div style="font-size:.7em">Keys (when not typing): S listen, R repeat, N next, P previous, Esc stop reading. Say "question 3" or "theory question" to jump.</div>
+</header>
+<main id="stage" aria-label="Exam paper"><div id="sheet"></div></main>
+<div id="announce" aria-live="assertive"></div>
+<script>
+const $ = id => document.getElementById(id);
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const TTS = !!window.speechSynthesis;
+let sid = null, paper = null, rec = null, listening = false, reading = 0, interim = "", speaking = false;
+
+const WORDS = { one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10,
+  ek:1, do:2, teen:3, char:4, chaar:4, paanch:5, panch:5, chhe:6, che:6, saat:7, aath:8, nau:9, das:10 };
+const norm = t => t.toLowerCase().replace(/[.,!?]/g, " ").replace(/\s+/g, " ").trim();
+
+function note(t) { $("note").textContent = t; $("announce").textContent = ""; setTimeout(() => $("announce").textContent = t, 30); }
+
+// ---- speech out -------------------------------------------------------------
+function speak(t, done) {
+  note(t);
+  if (!TTS) { if (done) done(); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(t); u.lang = $("lang").value;
+  speaking = true;
+  u.onend = u.onerror = () => { speaking = false; if (done) done(); };
+  speechSynthesis.speak(u);
+}
+function questionText(q) {
+  let s = "Question " + q.number + ". " + q.prompt_text;
+  if (q.type === "mcq") s += " Options. " + q.options.map(o => "Option " + o.id + ", " + o.text + ".").join(" ");
+  return s;
+}
+function readPaper() {
+  const token = ++reading; $("stopread").disabled = false;
+  const parts = [paper.title + ".", paper.instructions].concat(paper.questions.map((q, i) => ({ i, t: questionText(q) })));
+  (function step(k) {
+    if (token !== reading || k >= parts.length) {
+      if (token === reading) { reading = 0; $("stopread").disabled = true; focus(paper.focus.index); beginListening(); }
+      return;
+    }
+    const p = parts[k];
+    if (typeof p === "string") speak(p, () => step(k + 1));
+    else { focus(p.i); speak(p.t, () => step(k + 1)); }
+  })(0);
+}
+function stopReading() { reading = 0; $("stopread").disabled = true; if (TTS) speechSynthesis.cancel(); focus(paper.focus.index); }
+
+// ---- render ------------------------------------------------------------------
+function answerHTML(q) {
+  const a = q.answer, box = document.createElement("div");
+  box.className = "ans" + (a && a.confirmed ? " confirmed" : "");
+  box.setAttribute("role", "group");
+  let txt = "";
+  if (a) {
+    if (a.option_id) txt = "Chosen: " + a.option_id;
+    else if (a.points && a.points.length) txt = a.points.map((p, i) => (i + 1) + ". " + p).join("\n");
+    else txt = a.text || "";
+    if (a.notation) txt += "\nMath: " + a.notation;
+  }
+  box.appendChild(document.createTextNode(txt));
+  if (q.focused && interim) { const s = document.createElement("span"); s.className = "interim"; s.textContent = (txt ? " " : "") + interim; box.appendChild(s); }
+  return box;
+}
+function render(p) {
+  paper = p; const sheet = $("sheet"); sheet.innerHTML = "";
+  const head = document.createElement("div"); head.className = "page-head";
+  head.innerHTML = "<h1></h1><p></p>"; head.firstChild.textContent = p.title; head.lastChild.textContent = p.instructions;
+  sheet.appendChild(head);
+  p.questions.forEach((q, i) => {
+    const d = document.createElement("section"); d.className = "q" + (q.focused ? " focused" : "") + (a(q) && q.answer.confirmed ? " locked" : "");
+    d.dataset.i = i; d.tabIndex = 0;
+    d.setAttribute("aria-label", "Question " + q.number + ", " + q.type + ", " + q.status);
+    const h = document.createElement("h2"); h.textContent = "Q" + q.number + ". " + q.prompt_text;
+    const ty = document.createElement("span"); ty.className = "type"; ty.textContent = q.type; h.appendChild(ty); d.appendChild(h);
+    if (q.options && q.options.length) {
+      const ul = document.createElement("ul"); ul.className = "opts";
+      q.options.forEach(o => { const li = document.createElement("li"); li.textContent = o.id + ") " + o.text;
+        if (q.answer && q.answer.option_id === o.id) li.className = "chosen"; ul.appendChild(li); });
+      d.appendChild(ul);
+    }
+    d.appendChild(answerHTML(q));
+    const b = document.createElement("span"); b.className = "badge" + (a(q) && q.answer.confirmed ? " confirmed" : "");
+    b.textContent = q.answer ? (q.answer.confirmed ? "Confirmed and locked" : q.answer.dictating ? "Dictating..." : "Written, not confirmed") : q.status;
+    d.appendChild(b); sheet.appendChild(d);
+  });
+  if (p.locked) sheet.querySelectorAll(".q").forEach(e => e.classList.add("locked"));
+  $("pos").textContent = "Question " + p.focus.number + " of " + p.focus.total + (p.locked ? " (submitted, locked)" : p.reviewing ? " (review)" : "");
+  $("summary").textContent = p.summary;
+  $("bar").innerHTML = "";
+  p.questions.forEach(q => { const c = document.createElement("span"); c.className = "chip " + q.status; c.textContent = q.number;
+    c.title = "Question " + q.number + ": " + q.status; $("bar").appendChild(c); });
+  focus(p.focus.index);
+}
+const a = q => !!(q && q.answer);
+
+// Camera move: scroll the focused card to centre; CSS (.q.focused) does the zoom/tilt in depth.
+function focus(i) {
+  document.querySelectorAll(".q").forEach(e => e.classList.toggle("focused", +e.dataset.i === i));
+  const el = document.querySelector('.q[data-i="' + i + '"]'); if (!el) return;
+  const st = $("stage"), r = el.getBoundingClientRect(), s = st.getBoundingClientRect();
+  st.scrollTo({ top: st.scrollTop + (r.top - s.top) - (s.height - el.offsetHeight) / 2 });
+}
+function liveWrite(text) { interim = text; if (paper) render(paper); }
+
+// ---- server calls (existing endpoints; answer/parse logic untouched) -------------
+async function refresh() { const r = await fetch("/exam/" + sid + "/paper"); if (r.ok) render(await r.json()); }
+async function post(path, fields) {
+  const fd = new FormData(); Object.entries(fields).forEach(([k, v]) => fd.append(k, v));
+  const res = await fetch("/exam/" + sid + path, { method: "POST", body: fd });
+  const r = await res.json();
+  if (!res.ok) { speak(r.detail || "Error.", beginListening); return null; }
+  return r;
+}
+async function handle(text) {
+  if (!sid || !text.trim()) return;
+  interim = ""; reading = 0; $("stopread").disabled = true;
+  const t = norm(text), m = t.match(/^(?:go to |jao |ja )?(?:question|prashn|sawal)\s+(\d+|[a-z]+)$/);
+  let r;
+  if (m && (/^\d+$/.test(m[1]) || WORDS[m[1]])) r = await post("/goto", { number: /^\d+$/.test(m[1]) ? m[1] : WORDS[m[1]] });
+  else if (/^(?:go to |jao )?(theory|math|mcq|chemistry|short)(?: question| sawal)?$/.test(t)) r = await post("/goto", { kind: t.match(/(theory|math|mcq|chemistry|short)/)[1] });
+  else r = await post("/say", { text });
+  if (!r) return;
+  await refresh();
+  speak(r.speak, r.state.locked ? null : beginListening);
+}
+
+// ---- speech in (single utterance, interim shown live in the answer area) --------
+function beginListening() {
+  if (!SR || !sid || !listening || reading || rec) return;
+  const c = rec = new SR(); c.lang = $("lang").value; c.interimResults = true; c.continuous = false;
+  let got = false;
+  c.onresult = e => {
+    let fin = "", tmp = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) (e.results[i].isFinal ? (fin += e.results[i][0].transcript) : (tmp += e.results[i][0].transcript));
+    if (fin) { got = true; liveWrite(""); handle(fin); } else liveWrite(tmp);   // verbatim, no cleanup
+  };
+  c.onerror = e => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { listening = false; setListenBtn(); note("Microphone blocked. Type in the box instead."); } };
+  c.onend = () => { rec = null; if (!got && listening && !speaking && !reading) setTimeout(beginListening, 300); };
+  try { c.start(); } catch (_) { rec = null; }
+}
+function setListenBtn() { $("listen").textContent = listening ? "Stop listening" : "Start listening"; $("listen").setAttribute("aria-pressed", listening); }
+function toggleListen() {
+  listening = !listening; setListenBtn();
+  if (listening) beginListening(); else if (rec) { rec.abort(); rec = null; }
+}
+
+// ---- wiring ------------------------------------------------------------------------
+$("start").onclick = async () => {
+  const r = await (await fetch("/exam/start", { method: "POST" })).json(); sid = r.state.session_id;
+  ["send", "textin", "listen"].forEach(id => $(id).disabled = false);
+  if (!SR) { $("listen").disabled = true; note("Speech recognition not available here. Type answers and commands in the box."); }
+  else { listening = true; setListenBtn(); }
+  await refresh(); readPaper();
+};
+$("stopread").onclick = stopReading;
+$("listen").onclick = toggleListen;
+$("send").onclick = () => { const v = $("textin").value; $("textin").value = ""; handle(v); };
+$("textin").onkeydown = e => { if (e.key === "Enter") $("send").click(); };
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && reading) { stopReading(); return; }
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.ctrlKey || e.altKey || e.metaKey || !sid) return;
+  const k = e.key.toLowerCase();
+  if (k === "s") toggleListen(); else if (k === "r") handle("dohrao");
+  else if (k === "n") handle("agla"); else if (k === "p") handle("pichla");
+});
+if (!TTS) note("Speech output not available; announcements appear as text and are read by your screen reader.");
+</script>
+</body>
+</html>
