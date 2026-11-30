@@ -599,6 +599,13 @@ def _verify(db, s, before, rep, text):
         return ok, f"question index {before['current']} -> {s.current}" + (" (edge, unchanged)" if not moved else "")
     if i in ("answer", "dictating", "diagram"):
         a = db.get(Answer, s.pending_answer_id or s.dictating_answer_id or 0)
+        if a is None and i == "answer" and qs and qs[s.current].type == "mcq":
+            # MCQ locks at once, so nothing is pending: check the newest row for this question
+            a = db.exec(select(Answer).where(Answer.question_id == qs[s.current].id)
+                        .order_by(Answer.id.desc())).first()
+            ok = bool(a and a.confirmed and a.option_id and a.final_text
+                      and a.verbatim_text == a.engine_text == text)
+            return ok, f"answer {a.id} locked as option {a.option_id}" if ok else "MCQ answer not locked"
         if a is None:
             return i == "diagram", "no answer row" if i != "diagram" else "no pending diagram"
         ok = a.verbatim_text is not None and a.verbatim_text == a.engine_text
