@@ -98,7 +98,7 @@ def test_review_then_submit_locks(c):  # noqa: F811
                                                   "unconfirmed", "unconfirmed", "unconfirmed", "unconfirmed", "unconfirmed"]
     assert "Question 1: confirmed" in r["speak"] and "again" in r["speak"]
     r = say(c, sid, "submit").json()
-    assert r["state"]["locked"] is True and "submitted" in r["speak"]
+    assert r["state"]["locked"] is True and "Well done" in r["speak"]
     assert c.get(f"/exam/{sid}").json()["locked"] is True
 
 

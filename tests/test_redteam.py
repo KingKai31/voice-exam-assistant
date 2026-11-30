@@ -51,7 +51,7 @@ def test_overlong_and_blank_rejected_with_message(c):
     assert c.post("/answer", data={"question_id": q, "transcript": "   "}).status_code == 400
     sid = c.post("/exam/start").json()["state"]["session_id"]
     r = c.post(f"/exam/{sid}/say", data={"text": "   "}).json()
-    assert "did not hear" in r["speak"] and r["state"]["answer"] is None
+    assert "didn't catch" in r["speak"] and r["state"]["answer"] is None
 
 
 def test_input_is_data_only(c, tmp_path):

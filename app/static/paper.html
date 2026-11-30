@@ -358,19 +358,21 @@ $("brandwm").innerHTML = [..."SwarLekh"].map((c, i) => `<span style="--i:${i}">$
 const LANGS = [["en", "en-IN", "English"], ["hi", "hi-IN", "हिन्दी"], ["mr", "mr-IN", "मराठी"],
                ["kn", "kn-IN", "ಕನ್ನಡ"], ["ta", "ta-IN", "தமிழ்"], ["te", "te-IN", "తెలుగు"]];
 const CORE = ["en", "hi", "mr"], LANG_KEY = "swarlekh_lang";
+// Display name stays "SwarLekh"; TTS gets this phonetic form (single constant for all narration).
+const SPOKEN_NAME = { en: "Swar Lekh", hi: "स्वर लेख", mr: "स्वर लेख" }, SN = lc => SPOKEN_NAME[lc] || SPOKEN_NAME.en;
 // Text the page itself shows/speaks. The server speaks the exam prompts in the same language.
 // Kannada/Tamil/Telugu fall back to English here (their server prompts are translated).
 const U = {
-  en: { welcome: "Welcome to SwarLekh.", welcomeLead: "Press Start, and I’ll read your paper aloud — then you tell me where to begin.",
-    welcomeNote: "Welcome to SwarLekh. Press Start, and I'll read your paper aloud — then you tell me where to begin.",
-    title: t => `This is your exam: ${t}.`, lead: (n, k, l) => `It has ${n} questions, of ${k} kinds — ${l}.`,
+  en: { welcome: "Hello, and welcome to SwarLekh.", welcomeLead: "Whenever you’re ready, press Start, and I’ll gently read your paper to you. Then just tell me where you’d like to begin.",
+    welcomeNote: () => `Hello, and welcome to ${SN("en")}. Whenever you're ready, press Start, and I'll gently read your paper to you. Then just tell me where you'd like to begin.`,
+    title: t => "Here is your exam.", lead: (n, k, l) => `It has ${n} questions, in ${k} kinds — ${l}.`,
     kinds: { mcq: "multiple choice", theory: "theory", math: "numerical", diagram: "diagram" },
     rows: { mcq: "pick an option.", theory: "answer in points.", math: "speak the working.", diagram: "describe it aloud." },
-    ask: "Which would you like to begin with?",
-    hint: "Say, for example, “first MCQ”, or “theory question”, or “question three”.",
-    hintSpoken: "Say, for example, 'first MCQ', or 'theory question', or 'question three'.",
+    ask: "Take your time. Which one would you like to begin with?",
+    hint: "You can say, for example, “first multiple choice”, “theory question”, or “question three”. Whenever you’re ready.",
+    hintSpoken: "You can say, for example, 'first multiple choice', 'theory question', or 'question three'. Whenever you're ready.",
     and: "and", q: (n, t) => `Question ${n} of ${t}`, prev: "Previous", next: "Next",
-    howMcq: "Say the option — for example, “option B”. Then say “yes” to lock it in.",
+    howMcq: "Say the option — for example, “option B”. Then say “yes” to keep it.",
     howMath: "Speak the working, step by step. Then say “yes” to lock it in.",
     howTheory: "Answer in points — just speak. Then say “yes” to lock it in.",
     howDiagram: "Describe your diagram aloud, for example: series circuit, battery six volt, switch closed, bulb. I’ll show a rough preview.",
@@ -381,12 +383,12 @@ const U = {
     ready: "Ready", listening: "Listening", speaking: "Speaking", paused: "Paused", noSR: "Speech recognition is not available here. You can type answers and commands in the box.",
     langSet: n => `Language set to ${n}.`, mic: "The microphone is blocked. You can type in the box instead.", wrong: "Something went wrong.", loaded: n => `Paper loaded: ${n} questions` },
   hi: { welcome: "SwarLekh में आपका स्वागत है।", welcomeLead: "‘शुरू करें’ दबाइए, मैं आपका पेपर पढ़कर सुनाऊँगा — फिर आप बताइए कि कहाँ से शुरू करना है।",
-    welcomeNote: "SwarLekh में आपका स्वागत है। शुरू करें दबाइए, मैं आपका पेपर पढ़कर सुनाऊँगा — फिर आप बताइए कि कहाँ से शुरू करना है।",
+    welcomeNote: () => `नमस्ते, और ${SN("hi")} में आपका हार्दिक स्वागत है। जब आप तैयार हों, शुरू करें दबाइए, मैं आराम से आपका पेपर पढ़कर सुनाऊँगा। फिर बस बताइए कि आप कहाँ से शुरू करना चाहेंगे।`,
     title: t => `यह आपकी परीक्षा है: ${t}।`, lead: (n, k, l) => `इसमें ${n} प्रश्न हैं, ${k} प्रकार के — ${l}।`,
     kinds: { mcq: "बहुविकल्पीय", theory: "सैद्धांतिक", math: "गणित", diagram: "चित्र" },
     rows: { mcq: "एक विकल्प चुनिए।", theory: "बिंदुओं में उत्तर दीजिए।", math: "हल बोलकर बताइए।", diagram: "बोलकर वर्णन कीजिए।" },
-    ask: "आप कहाँ से शुरू करना चाहेंगे?", hint: "जैसे, “पहला MCQ”, या “सैद्धांतिक प्रश्न”, या “प्रश्न तीन” कहें।",
-    hintSpoken: "जैसे, 'पहला MCQ', या 'सैद्धांतिक प्रश्न', या 'प्रश्न तीन' कहें।",
+    ask: "आप जल्दबाज़ी न करें। आप कहाँ से शुरू करना चाहेंगे?", hint: "जैसे, “पहला MCQ”, या “सैद्धांतिक प्रश्न”, या “प्रश्न तीन” कहें।",
+    hintSpoken: "आप कह सकते हैं, जैसे 'पहला MCQ', 'सैद्धांतिक प्रश्न', या 'प्रश्न तीन'। जब आप तैयार हों।",
     and: "और", q: (n, t) => `प्रश्न ${n} / ${t}`, prev: "पिछला", next: "अगला",
     howMcq: "विकल्प बोलिए — जैसे “विकल्प B”। फिर पक्का करने के लिए “हाँ” कहिए।", howMath: "हल क्रम से बोलिए। फिर पक्का करने के लिए “हाँ” कहिए।",
     howTheory: "बिंदुओं में उत्तर दीजिए — बस बोलिए। फिर पक्का करने के लिए “हाँ” कहिए।",
@@ -398,12 +400,12 @@ const U = {
     ready: "तैयार", listening: "सुन रहा हूँ", speaking: "बोल रहा हूँ", paused: "रुका हुआ", noSR: "यहाँ वाक् पहचान उपलब्ध नहीं है। आप बॉक्स में टाइप कर सकते हैं।",
     langSet: n => `भाषा ${n} पर सेट की गई।`, mic: "माइक्रोफ़ोन बंद है। आप बॉक्स में टाइप कर सकते हैं।", wrong: "कुछ गड़बड़ हो गई।", loaded: n => `पेपर लोड हुआ: ${n} प्रश्न` },
   mr: { welcome: "SwarLekh मध्ये तुमचे स्वागत आहे.", welcomeLead: "‘सुरू करा’ दाबा, मी तुमचा पेपर वाचून दाखवतो — मग तुम्ही सांगा कुठून सुरू करायचे.",
-    welcomeNote: "SwarLekh मध्ये तुमचे स्वागत आहे. सुरू करा दाबा, मी तुमचा पेपर वाचून दाखवतो — मग तुम्ही सांगा कुठून सुरू करायचे.",
+    welcomeNote: () => `नमस्कार, आणि ${SN("mr")} मध्ये तुमचे मनःपूर्वक स्वागत आहे. तुम्ही तयार असाल तेव्हा सुरू करा दाबा, मी हळूवारपणे तुमचा पेपर वाचून दाखवतो. मग फक्त सांगा, तुम्हाला कुठून सुरू करायचे आहे.`,
     title: t => `ही तुमची परीक्षा आहे: ${t}.`, lead: (n, k, l) => `यात ${n} प्रश्न आहेत, ${k} प्रकारचे — ${l}.`,
     kinds: { mcq: "बहुपर्यायी", theory: "सैद्धांतिक", math: "गणित", diagram: "आकृती" },
     rows: { mcq: "एक पर्याय निवडा.", theory: "मुद्द्यांमध्ये उत्तर द्या.", math: "कृती बोलून सांगा.", diagram: "बोलून वर्णन करा." },
-    ask: "तुम्हाला कुठून सुरू करायचे आहे?", hint: "उदाहरणार्थ, “पहिला MCQ”, किंवा “सैद्धांतिक प्रश्न”, किंवा “प्रश्न तीन” म्हणा.",
-    hintSpoken: "उदाहरणार्थ, 'पहिला MCQ', किंवा 'सैद्धांतिक प्रश्न', किंवा 'प्रश्न तीन' म्हणा.",
+    ask: "घाई नको. तुम्हाला कुठून सुरू करायचे आहे?", hint: "उदाहरणार्थ, “पहिला MCQ”, किंवा “सैद्धांतिक प्रश्न”, किंवा “प्रश्न तीन” म्हणा.",
+    hintSpoken: "तुम्ही म्हणू शकता, उदाहरणार्थ 'पहिला MCQ', 'सैद्धांतिक प्रश्न', किंवा 'प्रश्न तीन'. तुम्ही तयार असाल तेव्हा.",
     and: "आणि", q: (n, t) => `प्रश्न ${n} / ${t}`, prev: "मागील", next: "पुढील",
     howMcq: "पर्याय सांगा — उदाहरणार्थ “पर्याय B”. मग पक्के करण्यासाठी “होय” म्हणा.", howMath: "कृती क्रमाने सांगा. मग पक्के करण्यासाठी “होय” म्हणा.",
     howTheory: "मुद्द्यांमध्ये उत्तर द्या — फक्त बोला. मग पक्के करण्यासाठी “होय” म्हणा.",
@@ -429,7 +431,7 @@ function vScore(v, code) {
   const l = v.lang.replace("_", "-"); let s = 0;
   if (l.toLowerCase() === code.toLowerCase()) s += 50; else if (l.slice(0, 2) === code.slice(0, 2)) s += 25; else return -1;
   const n = v.name;
-  if (/natural/i.test(n)) s += 45; if (/google/i.test(n)) s += 30; if (/online/i.test(n)) s += 20; if (/neural|premium|enhanced|siri/i.test(n)) s += 25;
+  if (/natural|aria|neerja|swara|jenny|libby|heera|kalpana/i.test(n)) s += 45; if (/female|woman/i.test(n)) s += 10; if (/google/i.test(n)) s += 30; if (/online/i.test(n)) s += 20; if (/neural|premium|enhanced|siri/i.test(n)) s += 25;
   if (!v.localService) s += 5; if (/compact|espeak/i.test(n)) s -= 20; return s;
 }
 const allVoices = () => (TTS ? speechSynthesis.getVoices() : []);
@@ -474,9 +476,9 @@ function speakSeq(text, lc) {
       const s = parts[k++].trim(); if (!s) { next(); return; }
       const ut = new SpeechSynthesisUtterance(s);
       if (v) { ut.voice = v; ut.lang = v.lang; } else ut.lang = code;
-      ut.rate = .95; ut.pitch = 1;
+      ut.rate = .9; ut.pitch = 1.03;
       let fired = false, w = 0;
-      const fin = () => { if (fired) return; fired = true; clearTimeout(w); if (tok !== spTok) { res(false); return; } setTimeout(next, /[.!?।]$/.test(s) ? 300 : 150); };
+      const fin = () => { if (fired) return; fired = true; clearTimeout(w); if (tok !== spTok) { res(false); return; } setTimeout(next, /[.!?।]$/.test(s) ? 450 : 220); };
       ut.onend = ut.onerror = fin;
       w = setTimeout(() => { speechSynthesis.cancel(); fin(); }, Math.max(3000, s.length * 95) + 2500);
       speechSynthesis.speak(ut);
@@ -524,7 +526,7 @@ const BEATS = [
   { say: "A human scribe is scarce, untrained, and cannot be checked.", min: 4800 },
   { say: "So we gave them another way.", min: 4200 },
   { say: "Fifty lakh visually impaired Indians, still waiting to write their own exam.", cap: "visually impaired Indians (Census 2011) — still waiting to write their own exam.", min: 5000, stat: true },
-  { say: "Introducing SwarLekh.", cap: "Introducing SwarLekh.", min: 5600 },
+  { say: `Introducing ${SN("en")}.`, cap: "Introducing SwarLekh.", min: 5600 },
   { say: "You speak. It writes your answer.", cap: "You speak. It writes your answer.", min: 4200 }
 ];
 const intro = $("intro"); let run = 0, introState = "gate";

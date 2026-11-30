@@ -66,7 +66,7 @@ def test_plain_answer_unaffected(c):  # noqa: F811
     a = r["state"]["answer"]
     assert r["intent"] == "answer" and a["points_json"] is None
     assert a["verbatim_text"] == "Photosynthesis makes food"
-    assert r["speak"].startswith("You said: Photosynthesis makes food.")
+    assert r["speak"].startswith("Here's what I heard. Photosynthesis makes food.")
 
 
 def test_command_abandons_dictation(c):  # noqa: F811

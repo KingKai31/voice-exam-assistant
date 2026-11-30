@@ -94,7 +94,7 @@ def test_every_language_has_core_prompts():
     for lang in S:
         for key in ("yes_no", "confirmed", "redo", "not_heard", "d_check", "submitted"):
             assert t(lang, key)
-    assert t("en", "yes_no") == "Say yes to confirm, or no to try again."
+    assert t("en", "yes_no").startswith("Shall I keep it?")
     assert "हाँ" in t("hi", "yes_no") and "होय" in t("mr", "yes_no")
 
 
