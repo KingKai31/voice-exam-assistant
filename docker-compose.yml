@@ -6,6 +6,11 @@ services:
     environment:
       # Optional. Leave empty to use browser speech.
       - WISPR_API_KEY=${WISPR_API_KEY:-}
+      # Optional LLM assist for unresolved intents and answer repair. Empty = off.
+      - LLM_API_KEY=${LLM_API_KEY:-}
+      # Exam clock: base minutes (+ compensatory time, default 20 min/hour). Empty = defaults.
+      - EXAM_BASE_MINUTES=${EXAM_BASE_MINUTES:-}
+      - COMPENSATORY_MIN_PER_HOUR=${COMPENSATORY_MIN_PER_HOUR:-}
       - DB_URL=sqlite:////srv/db/exam.db
       - AUDIO_DIR=/srv/audio_samples
       - DIAGRAM_DIR=/srv/diagrams

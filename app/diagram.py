@@ -12,11 +12,11 @@ import re
 from pathlib import Path
 from xml.sax.saxutils import escape, quoteattr
 
-from fastapi import APIRouter, Form, HTTPException
+from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import FileResponse
 from sqlmodel import Session
 
-from app.capture import Answer, classify, engine, ensure_unlocked
+from app.capture import Answer, authed, classify, engine, ensure_unlocked, own_answer
 from app.mathparse import Unparseable, _number
 
 HELP = ("I can draw a bar graph, line graph, triangle, quadrilateral, circle or "
@@ -578,10 +578,8 @@ def diagram_dir() -> Path:
 router = APIRouter()
 
 
-def _answer(db, answer_id):
-    a = db.get(Answer, answer_id)
-    if a is None:
-        raise HTTPException(404, "Answer not found.")
+def _answer(db, request, answer_id):
+    a = own_answer(db, authed(db, request), answer_id)
     ensure_unlocked(db, a.question_id)
     return a
 
@@ -612,18 +610,18 @@ def diagram_rough_preview(answer_id: int):
 
 
 @router.post("/answer/{answer_id}/diagram")
-def diagram_preview(answer_id: int):
+def diagram_preview(answer_id: int, request: Request):
     """Parse the answer's verbatim words into a spec and return the read-back."""
     with Session(engine()) as db:
-        spec = _spec_or_422(_answer(db, answer_id))
+        spec = _spec_or_422(_answer(db, request, answer_id))
         return {"answer_id": answer_id, "spec": spec, "speak": readback(spec)}
 
 
 @router.post("/answer/{answer_id}/diagram/confirm")
-def diagram_confirm(answer_id: int, reply: str = Form(...)):
+def diagram_confirm(answer_id: int, request: Request, reply: str = Form(...)):
     """haan -> render SVG to DIAGRAM_DIR and store its path; nahi -> describe again."""
     with Session(engine()) as db:
-        a = _answer(db, answer_id)
+        a = _answer(db, request, answer_id)
         kind = classify(reply)
         if kind != "yes":
             speak = ("Okay, please describe the diagram again." if kind == "no"
@@ -640,9 +638,9 @@ def diagram_confirm(answer_id: int, reply: str = Form(...)):
 
 
 @router.get("/answer/{answer_id}/diagram.svg")
-def diagram_file(answer_id: int):
+def diagram_file(answer_id: int, request: Request):
     with Session(engine()) as db:
-        a = db.get(Answer, answer_id)
-        if a is None or not a.diagram_svg_path or not Path(a.diagram_svg_path).is_file():
+        a = own_answer(db, authed(db, request), answer_id)
+        if not a.diagram_svg_path or not Path(a.diagram_svg_path).is_file():
             raise HTTPException(404, "No diagram for this answer.")
         return FileResponse(a.diagram_svg_path, media_type="image/svg+xml")

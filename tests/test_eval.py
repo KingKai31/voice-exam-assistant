@@ -29,27 +29,17 @@ def test_accuracy_metrics_known():
     assert m.diagram_accuracy(d) == (2 / 3, 3)
 
 
-def test_cleaning_report_known():
-    cases = [
-        {"verbatim": "it is five no wait six", "must_have": ["six"], "must_not": ["five"]},
-        {"verbatim": "um the answer is six", "must_have": ["six"], "must_not": []},
-        {"verbatim": "the answer is six", "must_have": ["six"], "must_not": []},
-    ]
-    assert m.clean("it is five no wait six") == "it is six"
-    assert m.cleaning_report(cases) == {"total": 3, "altered": 2, "misscored": 1}
-
-
 def test_evaluate_end_to_end_and_deterministic():
     a, b = evaluate(), evaluate()
-    assert a == b
-    assert len(a["rows"]) == 5
+    assert a == b and len(a["rows"]) == 4
     text = render(a)
-    assert "SYNTHETIC" in text and "mis-scored" in text
+    assert "NOT accuracy" in text and "author-written" in text
+    assert "mis-scored" not in text and "SYNTHETIC" not in text
 
 
 def test_data_sizes_and_marked_synthetic():
     import json
-    mins = {"math_parse": 30, "diagram_spec": 15, "command_intent": 15, "verbatim_wer": 15}
+    mins = {"math_parse": 30, "diagram_spec": 15, "command_intent": 15}
     for name, n in mins.items():
         d = json.loads((ROOT / "eval" / "data" / f"{name}.json").read_text(encoding="utf-8"))
         assert d["synthetic"] is True and len(d["cases"]) >= n
@@ -58,5 +48,5 @@ def test_data_sizes_and_marked_synthetic():
 def test_python_m_eval_runs(tmp_path):
     out = subprocess.run([sys.executable, "-m", "eval"], cwd=ROOT, capture_output=True,
                          text=True, check=True).stdout
-    assert "Math-parse accuracy" in out
+    assert "Math-parse" in out
     assert (ROOT / "eval" / "results.md").read_text(encoding="utf-8").strip() == out.strip()

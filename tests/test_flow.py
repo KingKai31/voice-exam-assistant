@@ -4,11 +4,11 @@ import pytest
 
 from app.flow import INTENTS, PAPER, intent_of
 from app.mathparse import extract_math
-from tests.test_capture import c  # noqa: F401  (fixture)
+from tests.test_capture import c, start_exam  # noqa: F401  (c is a fixture)
 
 
 def start(c):  # noqa: F811
-    return c.post("/exam/start").json()
+    return start_exam(c).json()
 
 
 def say(c, sid, text):  # noqa: F811
@@ -98,7 +98,7 @@ def test_review_then_submit_locks(c):  # noqa: F811
                                                   "unconfirmed", "unconfirmed", "unconfirmed", "unconfirmed", "unconfirmed"]
     assert "Question 1: confirmed" in r["speak"] and "again" in r["speak"]
     r = say(c, sid, "submit").json()
-    assert r["state"]["locked"] is True and "submitted" in r["speak"]
+    assert r["state"]["locked"] is True and "Well done" in r["speak"]
     assert c.get(f"/exam/{sid}").json()["locked"] is True
 
 
@@ -126,8 +126,8 @@ def test_navigation_leaves_review(c):  # noqa: F811
 
 
 def test_unknown_session(c):  # noqa: F811
-    assert c.get("/exam/999").status_code == 404
-    assert say(c, 999, "agla").status_code == 404
+    assert c.get("/exam/999").status_code == 401
+    assert say(c, 999, "agla").status_code == 401
 
 
 @pytest.mark.parametrize("spoken,notation", [

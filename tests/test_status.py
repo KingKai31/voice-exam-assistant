@@ -47,4 +47,4 @@ def test_skipped_and_counts(c):  # noqa: F811
 
 
 def test_unknown_session(c):  # noqa: F811
-    assert c.get("/exam/999999/status").status_code == 404
+    assert c.get("/exam/999999/status").status_code == 401

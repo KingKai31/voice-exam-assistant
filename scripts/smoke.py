@@ -35,9 +35,11 @@ def main():
         else:
             sys.exit("smoke FAIL: app did not start")
         assert st == 200 and json.loads(body) == {"status": "ok"}, body
-        st, page = get(base + "/")
-        assert st == 200 and "<html" in page.lower(), "main screen not served"
-        assert json.loads(get(base + "/config")[1]) == {"wispr_key_set": False}
+        st, page = get(base + "/paper")
+        assert st == 200 and "<html" in page.lower(), "paper page not served"
+        assert get(base + "/static/audio.js")[0] == 200, "recorder script not served"
+        cfg = json.loads(get(base + "/config")[1])
+        assert cfg["wispr_key_set"] is False and cfg["engine"] == "browser", cfg
         print(f"smoke OK on {base}: /health, / and /config (no keys)")
     except Exception as e:
         sys.exit(f"smoke FAIL: {e}")

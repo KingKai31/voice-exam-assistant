@@ -80,8 +80,12 @@ $("rec").onclick = () => {
 
 // Read-back loop. The exact stored text (never a cleaned version) is shown and spoken.
 let qid = null, aid = null;
-fetch("/question", { method: "POST", headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ prompt_text: "Question 1" }) }).then(r => r.json()).then(q => { qid = q.id; });
+// Every route needs the session credentials: starting a session sets the exam_token cookie.
+const CAND = "console-" + Math.random().toString(36).slice(2, 8);
+const startFd = () => { const f = new FormData(); f.append("candidate_id", CAND); return f; };
+fetch("/exam/start", { method: "POST", body: startFd() }).then(() =>
+  fetch("/question", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt_text: "Question 1" }) })).then(r => r.json()).then(q => { qid = q.id; });
 
 function say(t) {
   if (!window.speechSynthesis) return;
@@ -165,7 +169,7 @@ function examListen() {
   c.start();
 }
 $("examstart").onclick = async () => {
-  const r = await (await fetch("/exam/start", { method: "POST" })).json();
+  const r = await (await fetch("/exam/start", { method: "POST", body: startFd() })).json();
   ["examspeak", "examtext", "examsend"].forEach(id => $(id).disabled = false);
   if (!SR) $("examspeak").disabled = true;
   showExam(r);

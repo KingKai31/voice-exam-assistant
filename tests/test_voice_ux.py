@@ -1,9 +1,11 @@
 """Tolerant multilingual commands, confirm words, localized prompts, diagram from voice."""
 import pytest
+from fastapi.testclient import TestClient
 
 from app import nlu
+from app.main import app
 from app.i18n import S, t
-from tests.test_capture import c  # noqa: F401  (fixture)
+from tests.test_capture import _n, c, start_exam  # noqa: F401  (c is a fixture)
 
 OPEN1 = {"intent": "open_number", "n": 1}
 
@@ -94,14 +96,15 @@ def test_every_language_has_core_prompts():
     for lang in S:
         for key in ("yes_no", "confirmed", "redo", "not_heard", "d_check", "submitted"):
             assert t(lang, key)
-    assert t("en", "yes_no") == "Say yes to confirm, or no to try again."
+    assert t("en", "yes_no").startswith("Shall I keep it?")
     assert "हाँ" in t("hi", "yes_no") and "होय" in t("mr", "yes_no")
 
 
 # ---- through the API ----
 
 def start(c, **kw):  # noqa: F811
-    return c.post("/exam/start", data=kw).json()
+    return start_exam(c).json() if not kw else c.post(
+        "/exam/start", data={"candidate_id": f"vx-{id(c)}-{len(c.cookies)}-{next(_n)}", **kw}).json()
 
 
 def say(c, sid, text, **kw):  # noqa: F811
@@ -110,7 +113,7 @@ def say(c, sid, text, **kw):  # noqa: F811
 
 def test_prompts_follow_language_and_confirm_works_in_any(c):  # noqa: F811
     sid = start(c, lang="mr")["state"]["session_id"]
-    assert "प्रश्न 1" in start(c, lang="hi")["speak"]
+    assert "प्रश्न 1" in start(TestClient(app), lang="hi")["speak"]  # another candidate, own cookie jar
     say(c, sid, "तिसरा प्रश्न", lang="mr")
     r = say(c, sid, "some answer words", lang="mr")
     assert "होय" in r["speak"]
