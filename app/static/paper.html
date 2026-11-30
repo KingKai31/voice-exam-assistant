@@ -580,10 +580,10 @@ function speakSeq(text, lc) {
     speaking = true; setStatus();
     voicesReady().then(() => {
       if (tok !== spTok) { res(false); return; }
-      const parts = text.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean); let k = 0;
+      const parts = text.split(/\n\s*\n/).flatMap(p => p.match(/[^.!?\u0964]+(?:[.!?\u0964]+|$)/g) || [p]).map(x => x.trim()).filter(Boolean); let k = 0;
       const v = voiceFor(lc), code = ttsCode(lc);
       const finish = ok => { clearInterval(keepAlive); if (tok === spTok) { speaking = false; setStatus(); } res(ok && tok === spTok); };
-      keepAlive = setInterval(() => { if (speaking && speechSynthesis.speaking) speechSynthesis.resume(); }, 8000);
+      keepAlive = setInterval(() => { if (speaking && speechSynthesis.speaking) speechSynthesis.resume(); }, 5000);
       (function next() {
         if (tok !== spTok) { finish(false); return; }
         if (k >= parts.length) { finish(true); return; }

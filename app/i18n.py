@@ -13,6 +13,8 @@ S = {
         "resumed": "Welcome back. You are on question {n} of {total}, and {mins} minutes remain.",
         "confirmed": "Lovely, that's saved. Say next whenever you're ready.",
         "redo": "Of course. Take your time, and say your answer again.",
+        "chose_lock": "Chose {id}, {text}. Say another letter to change, or say next.",
+        "yes_keep": "Say yes to keep it, or say your answer again to change.",
         "chose": "You chose option {id}.", "you_said": "Here's your full answer, exactly as I heard it. {text}.",
         "math_read": "I read the math as {n}.",
         "math_heard": "Here's what I heard: {s}.",

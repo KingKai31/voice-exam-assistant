@@ -484,6 +484,16 @@ def _lock_answer(db, s, a, lang, text=None):
     return _reply(db, s, "confirm", t(lang, "confirmed"))
 
 
+_HESITATION = {"hmm", "hm", "um", "umm", "uh", "er", "wait", "ok", "okay", "so", "well",
+               "maybe", "actually", "let", "me", "think", "acha", "ruko"}
+
+
+def _usable_answer(q, text):
+    if q is None or q.type == "diagram":
+        return False
+    return any(w not in _HESITATION for w in _norm(text).split())
+
+
 def _turn(db, s, text, u, ctx, lang, choose_mode):
     """Decide what the utterance is and act (see module docstring)."""
     if not text.strip():
@@ -530,7 +540,9 @@ def _turn(db, s, text, u, ctx, lang, choose_mode):
         if kind == "no":
             s.pending_answer_id = None
             return _reply(db, s, "redo", t(lang, "redo"))
-        return _reply(db, s, None, t(lang, "yes_no"))
+        if kind is None and not _usable_answer(q0, text):
+            return _reply(db, s, None, t(lang, "yes_keep"))
+        s.pending_answer_id = None  # a fresh answer replaces the pending one
     if not qs:
         raise HTTPException(409, "This exam has no questions.")
     q = q0
@@ -554,9 +566,12 @@ def _turn(db, s, text, u, ctx, lang, choose_mode):
             return _reply(db, s, "reask", t(lang, "reask_opt"))
         a.option_id = oid
         q.skipped = False; db.add(q)
+        a.confirmed, a.confirmed_at = True, _now()
+        a.final_text = _final_text(a)
         db.add(a); db.commit(); db.refresh(a)
-        s.pending_answer_id, s.reviewing = a.id, False
-        return _reply(db, s, "answer", t(lang, "chose", id=oid) + " " + t(lang, "yes_no"))
+        s.pending_answer_id, s.reviewing = None, False
+        otext = next((o["text"] for o in opts if o["id"] == oid), "")
+        return _reply(db, s, "answer", t(lang, "chose_lock", id=oid, text=otext).replace(" ,", ","))
     apply_parse(a)
     if llm.enabled():
         a.repair_text = llm.repair(text, q.prompt_text, json.loads(s.dictionary_json or "[]"))
