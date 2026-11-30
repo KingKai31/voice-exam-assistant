@@ -1,6 +1,9 @@
 # STATE
 
 ## Last done
+Session (fix-responsive-ui, paper.html + vendor/fonts only): app-shell layout (100dvh header / centered card / right agent panel / docked toolbar), tablet+mobile drawer and settings menu, styled selects, Sora+Fraunces bundled locally (Google Fonts removed), English voice defaults to en-US/en-GB (not en-IN), welcome note sr-only. 360 tests pass.
+
+Previous:
 Session (fix-tts-polish2, paper.html only, no server changes): speakSeq now speaks one utterance per passage (paragraph-only chunks, 80 ms gap), rate .95 / pitch 1.02, no cancel-based watchdog (rate-aware fallback timer only), 8 s resume keep-alive, voices awaited before first speak, near-silent warm-up on Begin. CSS: spacing/type tokens, shared focus ring and control sizing, reserved heights, 360px layout rules. 360 tests pass; headless check at 360 and 1280 px: no overflow, no JS errors. Real-voice narration not testable headless.
 
 Previous:
