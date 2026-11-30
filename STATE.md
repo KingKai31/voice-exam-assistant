@@ -1,7 +1,7 @@
 # STATE
 
 ## Last done
-Point-wise theory dictation (text/short questions). "point one/pehla point" starts a point, "point two/agla point/next point" the next, "end answer/jawaab khatam" finishes (app/points.py). Answer gains points_json (ordered verbatim points) alongside unchanged verbatim_text; session gains dictating_answer_id (columns auto-added to old DBs). Read-back is "Point one: ... Point two: ...", then haan/nahi (redo keeps the old answer). A navigation command mid-dictation abandons the draft. Plain answers unchanged. 184 tests pass; Docker not buildable here.
+Live exam paper view at /paper (app/static/paper.html, app/paper.py). Renders title, instructions, every question with an answer area; reads the paper aloud on start; voice/typed "question N", "theory/math/mcq question", agla/pichla move a CSS-3D camera focus (scroll + zoom/tilt, others recede); recognised speech is written live (interim greyed), points as "1. 2.", MCQ option, math notation, confirmed answers lock. New GET /exam/{id}/paper and POST /exam/{id}/goto; answer/parse/confirm logic untouched. Keyboard keys S/R/N/P, typed fallback, reduced-motion respected. 193 tests pass; Docker not buildable here.
 
 ## Next step
-Author: run `docker compose up --build` and `make smoke`; try point dictation by voice on question 1.
+Author: `docker compose up --build`, open /paper in Chrome, try voice navigation and dictation.
