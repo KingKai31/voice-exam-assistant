@@ -39,21 +39,42 @@ def test_mcq_reads_options_and_confirms(c):  # noqa: F811
     assert "Option A: Oxygen." in r["speak"] and "Option B: Carbon dioxide." in r["speak"]
     assert r["state"]["question"]["type"] == "mcq"
     r = say(c, sid, "vikalp do").json()
-    assert r["speak"].startswith("You chose option B.") and "yes" in r["speak"]
+    assert r["speak"].startswith("Chose B, Carbon dioxide.") and "next" in r["speak"]
     a = r["state"]["answer"]
     assert a["option_id"] == "B" and a["verbatim_text"] == "vikalp do"
-    r = say(c, sid, "haan").json()
-    assert r["intent"] == "confirm" and r["state"]["answer"]["confirmed"] is True
+    assert a["confirmed"] is True and r["state"]["pending_answer_id"] is None
     assert "option B" in say(c, sid, "jawaab suno").json()["speak"]
 
 
-def test_mcq_nahi_redo(c):  # noqa: F811
+def test_mcq_change_replaces(c):  # noqa: F811
     sid = start(c)["state"]["session_id"]
     to_mcq(c, sid)
     say(c, sid, "option a")
-    assert say(c, sid, "nahi").json()["intent"] == "redo"
     r = say(c, sid, "C").json()
-    assert r["state"]["answer"]["option_id"] == "C"
+    assert r["state"]["answer"]["option_id"] == "C" and r["state"]["answer"]["confirmed"] is True
+
+
+def test_pending_text_answer_replaced(c):  # noqa: F811
+    sid = start(c)["state"]["session_id"]
+    r = say(c, sid, "plants make food").json()
+    pid = r["state"]["pending_answer_id"]
+    r = say(c, sid, "animals eat food").json()
+    assert "animals eat food" in r["speak"] and "Shall I keep it" in r["speak"]
+    assert r["state"]["pending_answer_id"] not in (None, pid)
+    assert r["state"]["answer"]["verbatim_text"] == "animals eat food"
+
+
+MCQ = [{"id": "A", "text": "Oxygen"}, {"id": "B", "text": "Carbon dioxide"},
+       {"id": "C", "text": "Nitrogen"}, {"id": "D", "text": "Helium"}]
+
+
+@pytest.mark.parametrize("text,oid", [
+    ("b", "B"), ("option b", "B"), ("I think the answer is b", "B"), ("it is carbon dioxide", "B"),
+    ("b because plants need it", "B"), ("the second one", "B"), ("umm b", "B"),
+    ("carbon dioxide", "B"), ("a or c", None), ("hello", None),
+])
+def test_choose_natural(text, oid):
+    assert choose(text, MCQ) == oid
 
 
 def test_mcq_unknown_reasks_no_answer(c):  # noqa: F811

@@ -1,6 +1,9 @@
 # STATE
 
 ## Last done
+MCQ: choose() ignores filler, matches option text, resolves ordinal/cardinal clashes, None only on zero/conflicting options; MCQ answers lock immediately (no yes/no), a new option replaces; pending non-MCQ answers are replaced by a fresh answer (re-ask only if unusable). TTS speaks sentence-sized chunks, keep-alive every 5s. 386 tests pass.
+
+Earlier:
 Session (fix-responsive-ui + math): restored accessible math on the responsive layout. Math/numerical/chemistry answers render via local KaTeX (htmlAndMathml, mhchem, render-a11y-string in app/static/vendor/katex) in role="math" with spoken aria-label and a "heard as:" line; app/mathspeak.py builds the spoken form; flow auto-parses spoken math (mathparse). Candidate ID optional (blank -> guest-xxxxxxxx). Responsive shell, bundled Sora/Fraunces and English voice default kept; no external requests.
 
 Previous:
