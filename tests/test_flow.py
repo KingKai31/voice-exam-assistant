@@ -68,7 +68,7 @@ def test_answer_parse_readback_confirm(c):  # noqa: F811
     a = r["state"]["answer"]
     assert a["verbatim_text"] == raw  # verbatim untouched
     assert a["parsed_notation"] == "x^2 + 2x"
-    assert raw in r["speak"] and "x^2 + 2x" in r["speak"]
+    assert "x squared plus 2 x" in r["speak"] and "Shall I keep it" in r["speak"]
     assert r["state"]["pending_answer_id"] == a["id"]
     assert say(c, sid, "hmm wait").json()["intent"] is None  # not understood
     r = say(c, sid, "haan theek hai").json()
