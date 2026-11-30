@@ -9,11 +9,11 @@ def paper(c, sid):  # noqa: F811
 def test_paper_has_questions_and_focus(c):  # noqa: F811
     sid = start(c)["state"]["session_id"]
     p = paper(c, sid)
-    assert p["title"] and p["instructions"] and len(p["questions"]) == 6
-    assert p["focus"] == {"index": 0, "number": 1, "total": 6}
-    assert [q["focused"] for q in p["questions"]] == [True] + [False] * 5
+    assert p["title"] and p["instructions"] and len(p["questions"]) == 7
+    assert p["focus"] == {"index": 0, "number": 1, "total": 7}
+    assert [q["focused"] for q in p["questions"]] == [True] + [False] * 6
     assert p["questions"][4]["options"][1]["id"] == "B"
-    assert p["summary"] == "0 of 6 done" and p["locked"] is False
+    assert p["summary"] == "0 of 7 done" and p["locked"] is False
 
 
 def test_focus_and_live_answer_follow_flow(c):  # noqa: F811

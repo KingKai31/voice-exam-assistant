@@ -18,6 +18,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 from pydantic import Field as PField
 from app.mathparse import extract_math
+from app.nlu import confirm_kind
 from sqlmodel import Field, Session, SQLModel, create_engine, select
 
 
@@ -128,21 +129,8 @@ NO = {"nahi", "nahin", "na", "galat", "badlo", "no", "repeat",
 
 
 def classify(reply: str) -> str | None:
-    """Return "yes", "no", or None for a spoken confirmation."""
-    # Drop punctuation only; \W would also eat Devanagari vowel signs.
-    s = "".join(" " if unicodedata.category(ch).startswith("P") else ch
-                for ch in reply.lower())
-    s = " ".join(s.split())
-    words = set(s.split())
-    def hit(vocab):
-        return any(p == s or (" " in p and p in s) or p in words for p in vocab)
-    # YES first so "theek hai na" / "haan theek hai" confirm. "theek nahi"
-    # still refuses: it contains no YES word or phrase.
-    if hit(YES):
-        return "yes"
-    if hit(NO):
-        return "no"
-    return None
+    """Return "yes", "no", or None for a spoken confirmation (any supported language)."""
+    return confirm_kind(reply)
 
 
 router = APIRouter()

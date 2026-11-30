@@ -168,9 +168,15 @@ select{max-width:190px}
 .canvas{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;perspective:1600px;perspective-origin:50% 40%}
 .card{position:absolute;width:min(760px,92vw);max-height:calc(100% - 30px);overflow:auto;background:#fff;border-radius:22px;padding:clamp(20px,3.4vh,42px) clamp(24px,4.4vw,52px);color:var(--ink);
   border:1px solid rgba(20,20,20,.07);box-shadow:0 1px 0 #fff inset,0 2px 4px rgba(165,70,124,.08),0 24px 50px rgba(165,70,124,.16),0 60px 110px rgba(20,20,60,.12);
-  opacity:0;transform:translateY(34px) scale(.97);transition:opacity .9s ease,transform .9s cubic-bezier(.2,.8,.2,1)}
+  opacity:0;transform:translateY(26px) scale(.98);transition:opacity .65s ease,transform .65s cubic-bezier(.2,.8,.2,1)}
 .card.in{opacity:1;transform:rotateX(var(--rx,1.2deg)) rotateY(var(--ry,-1deg))}
-.card.out{opacity:0;transform:translateY(-30px) scale(.97);pointer-events:none}
+.card.out{opacity:0;transform:translateY(-22px) scale(.98);pointer-events:none;transition-duration:.4s,.4s}
+.dg{margin-top:16px;border:1px solid var(--line);border-radius:14px;padding:10px;background:#fcfcfd;text-align:center}
+.dg:empty{display:none}.dg img{max-width:100%;max-height:min(24vh,210px);display:block;margin:0 auto}
+.kinds b::first-letter,.tpill::first-letter{text-transform:uppercase}.tpill{display:inline-block}
+.dg figcaption{margin-top:6px;font-size:12.5px;color:var(--gray)}
+.langfld{background:#fff;border:1px solid var(--blue);border-radius:30px;padding:3px 4px 3px 14px;font-weight:600;color:var(--ink);box-shadow:0 6px 18px rgba(0,74,253,.12)}
+.langfld select{border:0;background:transparent;font-weight:700;font-size:14px}
 .card.active::before{content:"";position:absolute;left:clamp(24px,4.4vw,52px);top:0;width:52px;height:4px;border-radius:0 0 4px 4px;background:var(--blue)}
 .card .big{font-family:var(--serif);font-weight:400;font-size:clamp(26px,3.6vw,38px);line-height:1.25;letter-spacing:-.3px}
 .card .lead{margin-top:14px;font-size:16px;line-height:1.65;color:var(--gray)}
@@ -191,7 +197,7 @@ select{max-width:190px}
 .opt.sel i{border-color:var(--blue);background:var(--blue);color:#fff}
 .ans{margin-top:16px;min-height:4.8em;padding:12px 16px;white-space:pre-wrap;border-radius:14px;border:1px dashed rgba(20,20,20,.25);font-family:var(--serif);font-size:19px;line-height:1.7;color:var(--ink);
   background:repeating-linear-gradient(transparent 0 1.6em,rgba(20,20,20,.08) 1.6em calc(1.6em + 1px)),#fcfcfd}
-.ans:empty::before{content:"Your answer appears here as you speak.";color:var(--gray);font-style:italic}
+.ans:empty::before{content:attr(data-ph);color:var(--gray);font-style:italic}
 .ans .interim{color:var(--gray);font-style:italic}
 .ans.confirmed{border:2px solid var(--blue);background-color:rgba(0,74,253,.03)}
 .badge{display:inline-block;margin-top:14px;font-size:12px;font-weight:600;padding:4px 14px;border-radius:999px;background:rgba(20,20,20,.07);color:var(--ink)}
@@ -295,9 +301,9 @@ select{max-width:190px}
     <div class="logo" aria-label="SwarLekh"><div class="mk" id="hdrmark"></div><span class="wm" aria-hidden="true"><b>Swar</b>Lekh</span></div>
     <div class="tr">
       <span class="pill" id="pill" aria-hidden="true"><i></i><span id="pilltxt">Ready</span></span>
-      <label class="fld"><span>Language</span><select id="lang"><option value="en-IN" selected>English (India)</option><option value="hi-IN">Hindi</option></select></label>
-      <label class="fld"><span>Voice</span><select id="voice"></select></label>
-      <button class="btn" id="replayMain">↺ Replay intro</button>
+      <label class="fld langfld"><span id="lblLang">Language</span><select id="lang"><option value="en" selected>English</option><option value="hi">हिन्दी</option><option value="mr">मराठी</option></select></label>
+      <label class="fld"><span id="lblVoice">Voice</span><select id="voice"></select></label>
+      <button class="btn" id="replayMain">▶ Watch intro</button>
     </div>
   </header>
   <div class="sub"><span id="pos" aria-live="polite">Not started</span><div id="bar" aria-label="Question progress"></div><span id="summary"></span></div>
@@ -315,7 +321,7 @@ select{max-width:190px}
     </div>
     <div class="row">
       <label for="textin" class="sr">Type an answer or a command</label>
-      <input type="text" class="in" id="textin" placeholder="Type an answer or a command, such as “first MCQ” or “agla”" disabled>
+      <input type="text" class="in" id="textin" placeholder="Type an answer or a command, such as “first MCQ” or “next”" disabled>
       <button class="btn" id="send" disabled>Send</button>
     </div>
     <p class="keys">When not typing: S listen · R repeat · N next · P previous · Esc stop reading</p>
@@ -331,7 +337,7 @@ const $ = id => document.getElementById(id);
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const TTS = !!window.speechSynthesis;
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const SEEN = "swarlekh_intro_seen", VOICE_KEY = "swarlekh_voice";
+const SEEN = "swarlekh_intro_v2", VOICE_KEY = "swarlekh_voice_", INTRO_TTL = 4 * 3600 * 1000;
 const store = { get: k => { try { return localStorage.getItem(k); } catch (_) { return null; } },
                 set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -348,58 +354,137 @@ $("gatemark").querySelectorAll(".s").forEach(p => { p.style.strokeDasharray = "n
 $("gatemark").querySelector(".nib").style.opacity = 1;
 $("brandwm").innerHTML = [..."SwarLekh"].map((c, i) => `<span style="--i:${i}">${c}</span>`).join("");
 
-/* ---------- voice: best available neural voice, natural pacing ---------- */
-/* Browser TTS is the keyless ceiling. A cloud TTS (set via a server-side key) could be used for studio quality,
-   but it is intentionally not wired in: the app must boot and work with no keys. */
-let voices = [], spTok = 0, speaking = false;
-function vScore(v) {
-  const l = v.lang.replace("_", "-"), want = $("lang").value; let s = 0;
-  if (l === want) s += 50; else if (l.slice(0, 2) === want.slice(0, 2)) s += 25; else return -1;
+/* ---------- languages, UI strings, voice ---------- */
+const LANGS = [["en", "en-IN", "English"], ["hi", "hi-IN", "हिन्दी"], ["mr", "mr-IN", "मराठी"],
+               ["kn", "kn-IN", "ಕನ್ನಡ"], ["ta", "ta-IN", "தமிழ்"], ["te", "te-IN", "తెలుగు"]];
+const CORE = ["en", "hi", "mr"], LANG_KEY = "swarlekh_lang";
+// Text the page itself shows/speaks. The server speaks the exam prompts in the same language.
+// Kannada/Tamil/Telugu fall back to English here (their server prompts are translated).
+const U = {
+  en: { welcome: "Welcome to SwarLekh.", welcomeLead: "Press Start, and I’ll read your paper aloud — then you tell me where to begin.",
+    welcomeNote: "Welcome to SwarLekh. Press Start, and I'll read your paper aloud — then you tell me where to begin.",
+    title: t => `This is your exam: ${t}.`, lead: (n, k, l) => `It has ${n} questions, of ${k} kinds — ${l}.`,
+    kinds: { mcq: "multiple choice", theory: "theory", math: "numerical", diagram: "diagram" },
+    rows: { mcq: "pick an option.", theory: "answer in points.", math: "speak the working.", diagram: "describe it aloud." },
+    ask: "Which would you like to begin with?",
+    hint: "Say, for example, “first MCQ”, or “theory question”, or “question three”.",
+    hintSpoken: "Say, for example, 'first MCQ', or 'theory question', or 'question three'.",
+    and: "and", q: (n, t) => `Question ${n} of ${t}`, prev: "Previous", next: "Next",
+    howMcq: "Say the option — for example, “option B”. Then say “yes” to lock it in.",
+    howMath: "Speak the working, step by step. Then say “yes” to lock it in.",
+    howTheory: "Answer in points — just speak. Then say “yes” to lock it in.",
+    howDiagram: "Describe your diagram aloud, for example: series circuit, battery six volt, switch closed, bulb. I’ll show a rough preview.",
+    locked: "Confirmed and locked", written: "Written, not confirmed", dictating: "Dictating…", ph: "Your answer appears here as you speak.",
+    dgRough: "Rough preview — say yes to keep it, or describe the change.", dgSaved: "Saved diagram.", dgAlt: "Diagram of your description",
+    reading: "Reading your exam paper…", start: "Start exam", listen: "Start listening", unlisten: "Stop listening", stopread: "Stop reading",
+    send: "Send", ph2: "Type an answer or a command, such as “first MCQ” or “next”", lang: "Language", voice: "Voice", watch: "▶ Watch intro",
+    ready: "Ready", listening: "Listening", speaking: "Speaking", paused: "Paused", noSR: "Speech recognition is not available here. You can type answers and commands in the box.",
+    langSet: n => `Language set to ${n}.`, mic: "The microphone is blocked. You can type in the box instead.", wrong: "Something went wrong.", loaded: n => `Paper loaded: ${n} questions` },
+  hi: { welcome: "SwarLekh में आपका स्वागत है।", welcomeLead: "‘शुरू करें’ दबाइए, मैं आपका पेपर पढ़कर सुनाऊँगा — फिर आप बताइए कि कहाँ से शुरू करना है।",
+    welcomeNote: "SwarLekh में आपका स्वागत है। शुरू करें दबाइए, मैं आपका पेपर पढ़कर सुनाऊँगा — फिर आप बताइए कि कहाँ से शुरू करना है।",
+    title: t => `यह आपकी परीक्षा है: ${t}।`, lead: (n, k, l) => `इसमें ${n} प्रश्न हैं, ${k} प्रकार के — ${l}।`,
+    kinds: { mcq: "बहुविकल्पीय", theory: "सैद्धांतिक", math: "गणित", diagram: "चित्र" },
+    rows: { mcq: "एक विकल्प चुनिए।", theory: "बिंदुओं में उत्तर दीजिए।", math: "हल बोलकर बताइए।", diagram: "बोलकर वर्णन कीजिए।" },
+    ask: "आप कहाँ से शुरू करना चाहेंगे?", hint: "जैसे, “पहला MCQ”, या “सैद्धांतिक प्रश्न”, या “प्रश्न तीन” कहें।",
+    hintSpoken: "जैसे, 'पहला MCQ', या 'सैद्धांतिक प्रश्न', या 'प्रश्न तीन' कहें।",
+    and: "और", q: (n, t) => `प्रश्न ${n} / ${t}`, prev: "पिछला", next: "अगला",
+    howMcq: "विकल्प बोलिए — जैसे “विकल्प B”। फिर पक्का करने के लिए “हाँ” कहिए।", howMath: "हल क्रम से बोलिए। फिर पक्का करने के लिए “हाँ” कहिए।",
+    howTheory: "बिंदुओं में उत्तर दीजिए — बस बोलिए। फिर पक्का करने के लिए “हाँ” कहिए।",
+    howDiagram: "अपने चित्र का बोलकर वर्णन कीजिए, जैसे: series circuit, battery six volt, switch closed, bulb. मैं एक मोटा पूर्वावलोकन दिखाऊँगा।",
+    locked: "पक्का और बंद", written: "लिखा गया, पक्का नहीं", dictating: "बोला जा रहा है…", ph: "बोलते ही आपका उत्तर यहाँ दिखेगा।",
+    dgRough: "मोटा पूर्वावलोकन — रखने के लिए “हाँ” कहें, या बदलाव बताएँ।", dgSaved: "चित्र सहेजा गया।", dgAlt: "आपके वर्णन का चित्र",
+    reading: "आपका पेपर पढ़ा जा रहा है…", start: "परीक्षा शुरू करें", listen: "सुनना शुरू करें", unlisten: "सुनना बंद करें", stopread: "पढ़ना रोकें",
+    send: "भेजें", ph2: "उत्तर या आदेश टाइप करें, जैसे “पहला MCQ” या “अगला”", lang: "भाषा", voice: "आवाज़", watch: "▶ परिचय देखें",
+    ready: "तैयार", listening: "सुन रहा हूँ", speaking: "बोल रहा हूँ", paused: "रुका हुआ", noSR: "यहाँ वाक् पहचान उपलब्ध नहीं है। आप बॉक्स में टाइप कर सकते हैं।",
+    langSet: n => `भाषा ${n} पर सेट की गई।`, mic: "माइक्रोफ़ोन बंद है। आप बॉक्स में टाइप कर सकते हैं।", wrong: "कुछ गड़बड़ हो गई।", loaded: n => `पेपर लोड हुआ: ${n} प्रश्न` },
+  mr: { welcome: "SwarLekh मध्ये तुमचे स्वागत आहे.", welcomeLead: "‘सुरू करा’ दाबा, मी तुमचा पेपर वाचून दाखवतो — मग तुम्ही सांगा कुठून सुरू करायचे.",
+    welcomeNote: "SwarLekh मध्ये तुमचे स्वागत आहे. सुरू करा दाबा, मी तुमचा पेपर वाचून दाखवतो — मग तुम्ही सांगा कुठून सुरू करायचे.",
+    title: t => `ही तुमची परीक्षा आहे: ${t}.`, lead: (n, k, l) => `यात ${n} प्रश्न आहेत, ${k} प्रकारचे — ${l}.`,
+    kinds: { mcq: "बहुपर्यायी", theory: "सैद्धांतिक", math: "गणित", diagram: "आकृती" },
+    rows: { mcq: "एक पर्याय निवडा.", theory: "मुद्द्यांमध्ये उत्तर द्या.", math: "कृती बोलून सांगा.", diagram: "बोलून वर्णन करा." },
+    ask: "तुम्हाला कुठून सुरू करायचे आहे?", hint: "उदाहरणार्थ, “पहिला MCQ”, किंवा “सैद्धांतिक प्रश्न”, किंवा “प्रश्न तीन” म्हणा.",
+    hintSpoken: "उदाहरणार्थ, 'पहिला MCQ', किंवा 'सैद्धांतिक प्रश्न', किंवा 'प्रश्न तीन' म्हणा.",
+    and: "आणि", q: (n, t) => `प्रश्न ${n} / ${t}`, prev: "मागील", next: "पुढील",
+    howMcq: "पर्याय सांगा — उदाहरणार्थ “पर्याय B”. मग पक्के करण्यासाठी “होय” म्हणा.", howMath: "कृती क्रमाने सांगा. मग पक्के करण्यासाठी “होय” म्हणा.",
+    howTheory: "मुद्द्यांमध्ये उत्तर द्या — फक्त बोला. मग पक्के करण्यासाठी “होय” म्हणा.",
+    howDiagram: "तुमच्या आकृतीचे बोलून वर्णन करा, उदाहरणार्थ: series circuit, battery six volt, switch closed, bulb. मी एक ढोबळ पूर्वावलोकन दाखवीन.",
+    locked: "पक्के आणि बंद", written: "लिहिले, पक्के नाही", dictating: "बोलणे सुरू आहे…", ph: "तुम्ही बोलताच तुमचे उत्तर इथे दिसेल.",
+    dgRough: "ढोबळ पूर्वावलोकन — ठेवण्यासाठी “होय” म्हणा, किंवा बदल सांगा.", dgSaved: "आकृती जतन केली.", dgAlt: "तुमच्या वर्णनाची आकृती",
+    reading: "तुमचा पेपर वाचला जात आहे…", start: "परीक्षा सुरू करा", listen: "ऐकणे सुरू करा", unlisten: "ऐकणे थांबवा", stopread: "वाचन थांबवा",
+    send: "पाठवा", ph2: "उत्तर किंवा आदेश टाइप करा, उदा. “पहिला MCQ” किंवा “पुढे”", lang: "भाषा", voice: "आवाज", watch: "▶ परिचय पहा",
+    ready: "तयार", listening: "ऐकत आहे", speaking: "बोलत आहे", paused: "थांबले", noSR: "येथे वाक् ओळख उपलब्ध नाही. तुम्ही बॉक्समध्ये टाइप करू शकता.",
+    langSet: n => `भाषा ${n} वर सेट केली.`, mic: "मायक्रोफोन बंद आहे. तुम्ही बॉक्समध्ये टाइप करू शकता.", wrong: "काहीतरी चुकले.", loaded: n => `पेपर लोड झाला: ${n} प्रश्न` }
+};
+const curLang = () => $("lang").value || "en";
+const u = (k, ...a) => { const v = (U[curLang()] || U.en)[k] ?? U.en[k]; return typeof v === "function" ? v(...a) : v; };
+const bcp = () => (LANGS.find(l => l[0] === curLang()) || LANGS[0])[1];
+const langName = () => (LANGS.find(l => l[0] === curLang()) || LANGS[0])[2];
+
+/* Voices: for the chosen language pick the most natural one available (Natural / Google /
+   Microsoft Online / neural), expose all of them in a picker. Browser TTS is the keyless
+   ceiling. A cloud TTS (a server-side key) could give studio quality; it is intentionally
+   not wired in so the app boots and works with no keys. */
+let voices = [], spTok = 0, speaking = false, introActive = true, muted = false;
+function vScore(v, code) {
+  const l = v.lang.replace("_", "-"); let s = 0;
+  if (l.toLowerCase() === code.toLowerCase()) s += 50; else if (l.slice(0, 2) === code.slice(0, 2)) s += 25; else return -1;
   const n = v.name;
-  if (/natural/i.test(n)) s += 45; if (/google/i.test(n)) s += 30; if (/neural|premium|enhanced|siri/i.test(n)) s += 25;
+  if (/natural/i.test(n)) s += 45; if (/google/i.test(n)) s += 30; if (/online/i.test(n)) s += 20; if (/neural|premium|enhanced|siri/i.test(n)) s += 25;
   if (!v.localService) s += 5; if (/compact|espeak/i.test(n)) s -= 20; return s;
 }
+const allVoices = () => (TTS ? speechSynthesis.getVoices() : []);
+function fillLangs() {
+  const have = c => allVoices().some(v => v.lang.replace("_", "-").toLowerCase().startsWith(c));
+  const keep = LANGS.filter(l => CORE.includes(l[0]) || (SR && have(l[0])));   // kn/ta/te only if recognition + a voice exist
+  const want = $("lang").value || store.get(LANG_KEY) || "en";
+  $("lang").innerHTML = keep.map(l => `<option value="${l[0]}">${l[2]}</option>`).join("");
+  $("lang").value = keep.some(l => l[0] === want) ? want : "en";
+}
 function loadVoices() {
-  if (!TTS) { $("voice").innerHTML = "<option>Not available</option>"; $("voice").disabled = true; return; }
-  voices = speechSynthesis.getVoices().map(v => [v, vScore(v)]).filter(x => x[1] >= 0).sort((a, b) => b[1] - a[1]).map(x => x[0]);
-  const saved = store.get(VOICE_KEY);
-  $("voice").innerHTML = voices.length ? voices.map((v, i) => `<option value="${esc(v.name)}">${esc(v.name)}${i === 0 ? " (best)" : ""}</option>`).join("") : "<option value=''>Default voice</option>";
+  if (!TTS) { $("voice").innerHTML = "<option>—</option>"; $("voice").disabled = true; return; }
+  const code = bcp();
+  voices = allVoices().map(v => [v, vScore(v, code)]).filter(x => x[1] >= 0).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  const saved = store.get(VOICE_KEY + curLang());
+  $("voice").innerHTML = voices.length ? voices.map((v, i) => `<option value="${esc(v.name)}">${esc(v.name)}${i === 0 ? " ★" : ""}</option>`).join("") : "<option value=''>Default voice</option>";
   if (saved && voices.some(v => v.name === saved)) $("voice").value = saved;
 }
-const curVoice = () => voices.find(v => v.name === $("voice").value) || voices[0] || null;
-if (TTS) { loadVoices(); speechSynthesis.addEventListener("voiceschanged", loadVoices); } else loadVoices();
-$("voice").onchange = () => store.set(VOICE_KEY, $("voice").value);
-$("lang").onchange = () => { store.set(VOICE_KEY, ""); loadVoices(); };
-
-let introActive = true, muted = false;
+function voiceFor(lc) {   // the picked voice when it matches the language, else the best match
+  const code = (LANGS.find(l => l[0] === lc) || LANGS[0])[1];
+  const picked = voices.find(v => v.name === $("voice").value);
+  if (picked && lc === curLang()) return picked;
+  return allVoices().map(v => [v, vScore(v, code)]).filter(x => x[1] >= 0).sort((a, b) => b[1] - a[1]).map(x => x[0])[0] || null;
+}
 function setStatus() {
   const p = $("pill"); p.className = "pill" + (speaking ? " speaking" : rec ? " listening" : "");
-  $("pilltxt").textContent = speaking ? "Speaking" : rec ? "Listening" : sid ? "Paused" : "Ready";
+  $("pilltxt").textContent = speaking ? u("speaking") : rec ? u("listening") : sid ? u("paused") : u("ready");
 }
 function stopSpeech() { spTok++; speaking = false; if (TTS) speechSynthesis.cancel(); setStatus(); }
-// Speaks sentence by sentence with short pauses; resolves true when finished, false if cancelled.
-function speakSeq(text) {
-  const tok = ++spTok;
+// Speaks sentence by sentence with short pauses (no flat monotone); resolves true when finished,
+// false if cancelled. A watchdog moves on if the browser never fires onend (a known Chrome quirk).
+function speakSeq(text, lc) {
+  const tok = ++spTok; lc = lc || curLang();
   return new Promise(res => {
     if (!TTS || (introActive && muted)) { res(true); return; }
     speechSynthesis.cancel();
-    const parts = text.split(/(?<=[.!?])\s+/); let k = 0; speaking = true; setStatus();
+    const parts = text.split(/(?<=[.!?।॥])\s+/); let k = 0; speaking = true; setStatus();
+    const v = voiceFor(lc), code = (LANGS.find(l => l[0] === lc) || LANGS[0])[1];
     (function next() {
       if (tok !== spTok) { res(false); return; }
       if (k >= parts.length) { speaking = false; setStatus(); res(true); return; }
       const s = parts[k++].trim(); if (!s) { next(); return; }
-      const u = new SpeechSynthesisUtterance(s), v = curVoice();
-      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = $("lang").value;
-      u.rate = .95; u.pitch = 1;
-      const fin = () => { if (tok !== spTok) { res(false); return; } setTimeout(next, /[.!?]$/.test(s) ? 300 : 150); };
-      u.onend = u.onerror = fin; speechSynthesis.speak(u);
+      const ut = new SpeechSynthesisUtterance(s);
+      if (v) { ut.voice = v; ut.lang = v.lang; } else ut.lang = code;
+      ut.rate = .95; ut.pitch = 1;
+      let fired = false, w = 0;
+      const fin = () => { if (fired) return; fired = true; clearTimeout(w); if (tok !== spTok) { res(false); return; } setTimeout(next, /[.!?।]$/.test(s) ? 300 : 150); };
+      ut.onend = ut.onerror = fin;
+      w = setTimeout(() => { speechSynthesis.cancel(); fin(); }, Math.max(3000, s.length * 95) + 2500);
+      speechSynthesis.speak(ut);
     })();
   });
 }
 function note(t) { $("note").textContent = t; $("announce").textContent = ""; setTimeout(() => $("announce").textContent = t, 30); }
 function speak(t, done) { note(t); speakSeq(t).then(ok => { if (ok && done) done(); }); }
-const pol = s => s.replace("Say haan to confirm, or nahi to answer again.", "Say 'haan' to lock it in, or 'nahi' to try again.")
-                  .replace(/^Exam submitted and locked\..*$/, "That's your paper, submitted in your own voice. Well done.");
 
 /* ---------- intro: sound ---------- */
 let ac = null, pad = null;
@@ -447,7 +532,7 @@ function showCaption(text) {
   const c = $("cap"); c.classList.remove("out"); let i = 0;
   c.innerHTML = text.split(" ").map(w => `<span class="w${/^cannot/i.test(w) ? " shim" : ""}" style="--i:${i++}">${esc(w)}</span>`).join(" ");
 }
-function say(text, id) { return speakSeq(text).then(ok => ok, () => false); }
+function say(text, id) { return speakSeq(text, "en").then(ok => ok, () => false); }
 function countUp() {
   const el = $("statn"), st = $("stat"); st.classList.remove("done"); el.textContent = "0";
   return new Promise(res => { const t0 = performance.now(), D = 3400; let last = 0;
@@ -485,11 +570,11 @@ async function playIntro() {
 function endIntro() {
   if (introState === "done") return;
   run++; introState = "done"; introActive = false; stopSpeech(); stopPad(); tone(659.25, 1.8, .04);
-  store.set(SEEN, "1");
+  store.set(SEEN, Date.now());
   intro.classList.add("leaving"); setTimeout(() => { intro.classList.remove("on", "leaving"); }, REDUCED ? 0 : 900);
   const m = $("main"); m.classList.remove("enter"); m.classList.add("on"); void m.offsetWidth; if (!REDUCED) m.classList.add("enter");
   setTimeout(() => $("start").disabled ? null : $("start").focus(), REDUCED ? 0 : 900);
-  if (!sid && !canvas.firstChild) showWelcome(); else beginListening();
+  if (!sid && !stageCur) showWelcome(); else beginListening();
 }
 function openIntro() {
   if (rec) { rec.abort(); rec = null; } stopSpeech(); introActive = true;
@@ -515,77 +600,101 @@ function moveTo(el, tag) {
   if (!el) return; const r = el.getBoundingClientRect();
   cur.style.left = (r.left + Math.min(r.width / 2, 120)) + "px"; cur.style.top = (r.top + 16) + "px"; ctag.textContent = tag;
 }
-function swap(html, cb) {
-  const old = canvas.querySelector(".card:not(.out)");
-  if (old) { old.classList.remove("in", "active"); old.classList.add("out"); setTimeout(() => old.remove(), REDUCED ? 0 : 900); }
-  const c = document.createElement("div"); c.className = "card"; c.innerHTML = html; canvas.appendChild(c);
-  requestAnimationFrame(() => c.classList.add("in")); setTimeout(() => cb && cb(c), REDUCED ? 0 : 900);
-  return c;
+/* One card on stage at a time. The old card finishes leaving before the next one enters, and
+   rapid requests (next, previous, jump, live typing) coalesce to the latest, so nothing is
+   stuck, doubled or left behind. Same key = update the card in place, no transition. */
+const OUT_MS = 420, IN_MS = 650;
+let stageCur = null, stagePend = null, stageBusy = false;
+async function present(key, build) {
+  if (stagePend && stagePend.key === key) { stagePend.build = build; return; }
+  if (!stagePend && stageCur && stageCur.key === key) { build(stageCur.el); return; }
+  stagePend = { key, build };
+  if (stageBusy) return;
+  stageBusy = true;
+  try {
+    while (stagePend) {
+      const job = stagePend; stagePend = null;
+      if (stageCur) {
+        const old = stageCur.el; stageCur = null;
+        old.classList.remove("in", "active"); old.classList.add("out");
+        await wait(REDUCED ? 0 : OUT_MS); old.remove();
+      }
+      if (stagePend) continue;                       // a newer request replaced this one
+      canvas.querySelectorAll(".card").forEach(e => e.remove());
+      const el = document.createElement("div"); el.className = "card"; el.tabIndex = -1;
+      job.build(el); canvas.appendChild(el); stageCur = { key: job.key, el };
+      void el.offsetWidth; el.classList.add("in");
+      await wait(REDUCED ? 0 : IN_MS);
+      if (!stagePend && (document.activeElement === document.body || canvas.contains(document.activeElement))) el.focus({ preventScroll: true });
+    }
+  } finally { stageBusy = false; }
 }
 // gentle 3D tilt that follows the pointer
 $("main").addEventListener("pointermove", e => {
-  if (REDUCED) return; const c = canvas.querySelector(".card.in:not(.out)"); if (!c) return;
+  if (REDUCED || !stageCur) return; const c = stageCur.el; if (!c.classList.contains("in")) return;
   c.style.setProperty("--ry", ((e.clientX / innerWidth - .5) * 4).toFixed(2) + "deg"); c.style.setProperty("--rx", (1.2 - (e.clientY / innerHeight - .5) * 3).toFixed(2) + "deg");
 });
 
-let sid = null, paper = null, rec = null, listening = false, reading = 0, interim = "", opened = false, shownIdx = -1;
-const WORDS = { one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10,
-  ek:1, do:2, teen:3, char:4, chaar:4, paanch:5, panch:5, chhe:6, che:6, saat:7, aath:8, nau:9, das:10 };
-const NUMW = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
-const norm = t => t.toLowerCase().replace(/[.,!?]/g, " ").replace(/\s+/g, " ").trim();
+let sid = null, paper = null, rec = null, listening = false, reading = 0, interim = "", opened = false;
+const NUMW = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 function stopReading() { reading = 0; $("stopread").disabled = true; stopSpeech(); beginListening(); }
 
 /* ---------- cards ---------- */
-const WELCOME = "Welcome to SwarLekh. Press Start, and I'll read your paper aloud — then you tell me where to begin.";
-function showWelcome() {
-  swap(`<div class="big">Welcome to SwarLekh.</div><p class="lead">Press Start, and I’ll read your paper aloud — then you tell me where to begin.</p>`);
-  note(WELCOME);
+const kindOf = q => q.type === "mcq" ? "mcq" : q.type === "math" ? "math" : q.type === "diagram" ? "diagram" : "theory";
+function counts(p) { const c = { mcq: 0, theory: 0, math: 0, diagram: 0 }; p.questions.forEach(q => c[kindOf(q)]++); return c; }
+function kindList(p) {
+  const c = counts(p), ks = Object.keys(c).filter(k => c[k]), names = ks.map(k => u("kinds")[k]);
+  const list = names.length > 1 ? names.slice(0, -1).join(", ") + ", " + u("and") + " " + names[names.length - 1] : names[0];
+  return { ks, list, c };
 }
-const kindOf = q => q.type === "mcq" ? "mcq" : q.type === "math" ? "math" : "theory";
-const KIND_NAME = { mcq: "Multiple choice", theory: "Theory", math: "Numerical" };
-function counts(p) { const c = { mcq: 0, theory: 0, math: 0 }; p.questions.forEach(q => c[kindOf(q)]++); return c; }
-const numWord = n => NUMW[n] || String(n);
+function showWelcome() {
+  present("welcome", el => { el.innerHTML = `<div class="big">${esc(u("welcome"))}</div><p class="lead">${esc(u("welcomeLead"))}</p>`; });
+  note(u("welcomeNote"));
+}
 function overviewSpeech(p) {
-  return `This is your exam: ${p.title}. It has ${numWord(p.questions.length)} questions, of three kinds — multiple choice, theory, and numerical. Which would you like to begin with? `
-    + "Say, for example, 'first MCQ', or 'theory question', or 'question three'.";
+  const { ks, list } = kindList(p), n = curLang() === "en" ? (NUMW[p.questions.length] || p.questions.length) : p.questions.length,
+        k = curLang() === "en" ? NUMW[ks.length] : ks.length;
+  return `${u("title", p.title)} ${u("lead", n, k, list)} ${u("ask")} ${u("hintSpoken")}`;
 }
 function showOverview(p) {
-  const c = counts(p);
-  swap(`<div class="big">This is your exam: ${esc(p.title)}.</div>
-    <p class="lead">It has ${esc(numWord(p.questions.length))} questions, of three kinds — multiple choice, theory, and numerical.</p>
-    <ul class="kinds"><li><span><b>Multiple choice</b> — pick an option.</span><em>${c.mcq}</em></li><li><span><b>Theory</b> — answer in points.</span><em>${c.theory}</em></li><li><span><b>Numerical</b> — speak the working.</span><em>${c.math}</em></li></ul>
-    <div class="ask">Which would you like to begin with?</div>
-    <p class="hint">Say, for example, “first MCQ”, or “theory question”, or “question three”.</p>`);
+  const { ks, list, c } = kindList(p), n = curLang() === "en" ? (NUMW[p.questions.length] || p.questions.length) : p.questions.length,
+        k = curLang() === "en" ? NUMW[ks.length] : ks.length;
+  present("overview", el => {
+    el.innerHTML = `<div class="big">${esc(u("title", p.title))}</div><p class="lead">${esc(u("lead", n, k, list))}</p>
+      <ul class="kinds">${ks.map(x => `<li><span><b>${esc(u("kinds")[x])}</b> — ${esc(u("rows")[x])}</span><em>${c[x]}</em></li>`).join("")}</ul>
+      <div class="ask">${esc(u("ask"))}</div><p class="hint">${esc(u("hint"))}</p>`;
+  });
 }
 function fillQuestion(card, q) {
   const a = q.answer, k = kindOf(q);
-  const how = k === "mcq" ? "Say the option — for example, “option B”. Then say “haan” to lock it in."
-    : k === "math" ? "Speak the working, step by step. Then say “haan” to lock it in." : "Answer in points — just speak. Then say “haan” to lock it in.";
-  let h = `<div class="eyebrow"><span>Question ${q.number} of ${paper.questions.length}</span><span class="tpill">${KIND_NAME[k]}</span></div>
-    <div class="qtext">${esc(q.prompt_text)}</div><p class="m">${how}</p>`;
+  const how = { mcq: u("howMcq"), math: u("howMath"), diagram: u("howDiagram"), theory: u("howTheory") }[k];
+  let h = `<div class="eyebrow"><span>${esc(u("q", q.number, paper.questions.length))}</span><span class="tpill">${esc(u("kinds")[k])}</span></div>
+    <div class="qtext">${esc(q.prompt_text)}</div><p class="m">${esc(how)}</p>`;
   if (q.options && q.options.length) h += '<div class="opts">' + q.options.map(o => `<div class="opt${a && a.option_id === o.id ? " sel" : ""}"><i>${esc(o.id)}</i><span>${esc(o.text)}</span></div>`).join("") + "</div>";
+  if (k === "diagram") {
+    const url = a && a.diagram_url;
+    h += `<figure class="dg">${url ? `<img src="${esc(url)}?v=${(a.text || "").length}${a.diagram_saved ? "s" : "p"}" alt="${esc(u("dgAlt"))}">`
+        + `<figcaption>${esc(a.diagram_saved ? u("dgSaved") : u("dgRough"))}</figcaption>` : ""}</figure>`;
+  }
   let txt = "";
   if (a) { if (a.option_id) txt = "Chosen: " + a.option_id; else if (a.points && a.points.length) txt = a.points.map((p, i) => (i + 1) + ". " + p).join("\n"); else txt = a.text || "";
            if (a.notation) txt += "\nMath: " + a.notation; }
-  h += `<div class="ans${a && a.confirmed ? " confirmed" : ""}" role="group" aria-label="Your answer">${esc(txt)}${interim ? `<span class="interim">${txt ? " " : ""}${esc(interim)}</span>` : ""}</div>`;
-  h += `<span class="badge">${a ? (a.confirmed ? "Confirmed and locked" : a.dictating ? "Dictating…" : "Written, not confirmed") : esc(q.status)}</span>`;
+  h += `<div class="ans${a && a.confirmed ? " confirmed" : ""}" role="group" aria-label="Your answer" data-ph="${esc(u("ph"))}">${esc(txt)}${interim ? `<span class="interim">${txt ? " " : ""}${esc(interim)}</span>` : ""}</div>`;
+  h += `<span class="badge">${a ? (a.confirmed ? u("locked") : a.dictating ? u("dictating") : u("written")) : esc(q.status)}</span>`;
   card.classList.add("active"); card.innerHTML = h;
 }
 function updatePeeks(p) {
   const i = p.focus.index, pv = p.questions[i - 1], nx = p.questions[i + 1];
-  const set = (el, q, lab) => { el.classList.toggle("show", !!q && opened); el.innerHTML = q ? `<b>${lab} · Q${q.number}</b>${esc(q.prompt_text.slice(0, 70))}${q.prompt_text.length > 70 ? "…" : ""}` : ""; };
-  set($("peekL"), pv, "Previous"); set($("peekR"), nx, "Next");
+  const set = (el, q, lab) => { el.classList.toggle("show", !!q && opened); el.innerHTML = q ? `<b>${esc(lab)} · Q${q.number}</b>${esc(q.prompt_text.slice(0, 70))}${q.prompt_text.length > 70 ? "…" : ""}` : ""; };
+  set($("peekL"), pv, u("prev")); set($("peekR"), nx, u("next"));
 }
 function showQuestion(p) {
-  const q = p.questions[p.focus.index], card = canvas.querySelector(".card.in:not(.out)");
-  updatePeeks(p);
-  if (shownIdx === p.focus.index && card && card.querySelector(".qtext")) { fillQuestion(card, q); return card; }
-  shownIdx = p.focus.index; const c = swap(""); fillQuestion(c, q); c.tabIndex = -1;
-  setTimeout(() => c.focus({ preventScroll: true }), REDUCED ? 0 : 950); return c;
+  const q = p.questions[p.focus.index]; updatePeeks(p);
+  present("q" + q.number, el => fillQuestion(el, q));
 }
 function render(p) {
   paper = p;
-  $("pos").textContent = opened ? "Question " + p.focus.number + " of " + p.focus.total + (p.locked ? " (submitted, locked)" : p.reviewing ? " (review)" : "") : "Paper loaded: " + p.questions.length + " questions";
+  $("pos").textContent = opened ? u("q", p.focus.number, p.focus.total) + (p.locked ? " (locked)" : p.reviewing ? " (review)" : "") : u("loaded", p.questions.length);
   $("summary").textContent = p.summary;
   $("bar").innerHTML = "";
   p.questions.forEach((q, i) => { const c = document.createElement("span"); c.className = "pc " + q.status + (opened && i === p.focus.index ? " current" : "");
@@ -594,84 +703,84 @@ function render(p) {
 }
 function liveWrite(text) { interim = text; if (paper && opened) showQuestion(paper); }
 
-/* ---------- server calls (existing endpoints; answer/parse/confirm logic untouched) ---------- */
+/* ---------- server calls (the server understands the command, answer or confirmation) ---------- */
 async function refresh() { const r = await fetch("/exam/" + sid + "/paper"); if (r.ok) render(await r.json()); }
 async function post(path, fields) {
-  const fd = new FormData(); Object.entries(fields).forEach(([k, v]) => fd.append(k, v));
+  const fd = new FormData(); Object.entries(fields).forEach(([k, v]) => fd.append(k, v)); fd.append("lang", curLang());
   const res = await fetch("/exam/" + sid + path, { method: "POST", body: fd });
   const r = await res.json();
-  if (!res.ok) { speak(r.detail || "Something went wrong.", beginListening); return null; }
+  if (!res.ok) { speak(typeof r.detail === "string" ? r.detail : u("wrong"), beginListening); return null; }
   return r;
 }
-const KIND_WORD = /(mcq|theory|numerical|numeric|math|maths|chemistry|short)/;
 async function handle(text) {
   if (!sid || !text.trim()) return;
-  interim = ""; reading = 0; $("stopread").disabled = true;
-  const t = norm(text); let r = null, said = text.length > 34 ? text.slice(0, 34) + "…" : text;
-  const num = t.match(/^(?:go to |jao |ja )?(?:question|prashn|sawal)\s+(\d+|[a-z]+)$/);
-  const first = t.match(/^(?:go to |jao )?(?:first|pehla|pehli|1st)\s+(?:question\s+)?(\w+)(?: question| sawal)?$/);
-  const kind = t.match(/^(?:go to |jao )?(\w+)(?: question| sawal)$/) || t.match(/^(?:go to |jao )(\w+)$/);
-  const word = x => { const m = x && x.match(KIND_WORD); return m ? ({ numerical: "math", numeric: "math", maths: "math" }[m[1]] || m[1]) : null; };
-  if (num && (/^\d+$/.test(num[1]) || WORDS[num[1]])) { moveTo(canvas, "You said “" + said + "”"); r = await post("/goto", { number: /^\d+$/.test(num[1]) ? num[1] : WORDS[num[1]] }); }
-  else if (first && word(first[1])) {
-    const k = word(first[1]), want = q => k === "mcq" ? q.type === "mcq" : k === "math" ? q.type === "math" : k === "theory" ? (q.type !== "mcq" && q.type !== "math") : q.type === k;
-    const q = paper.questions.find(want);
-    r = q ? await post("/goto", { number: q.number }) : await post("/goto", { kind: k });
-  }
-  else if (kind && word(kind[1])) r = await post("/goto", { kind: word(kind[1]) });
-  else if (!opened) {
-    if (/^(agla|next|start|shuru|begin|pehla|first)$/.test(t)) r = await post("/goto", { number: paper.questions[0].number });
-    else { speak("Please say, for example, 'first MCQ', 'theory question', or 'question three'.", beginListening); return; }
-  }
-  else r = await post("/say", { text });
+  interim = ""; reading = 0; $("stopread").disabled = true; stopSpeech();
+  const said = text.length > 34 ? text.slice(0, 34) + "…" : text;
+  const r = await post("/say", opened ? { text } : { text, choose: 1 });   // before a question is open, nothing is ever stored as an answer
   if (!r) return;
-  const wasOpened = opened; opened = true; await refresh();
-  const line = pol(r.speak);
-  addlog(wasOpened ? (line.length > 38 ? line.slice(0, 38) + "…" : line) : "Opened question " + paper.focus.number);
-  const c = canvas.querySelector(".card.in:not(.out)") || canvas.lastElementChild;
-  setTimeout(() => { const el = c && (c.querySelector(".opt.sel") || c.querySelector(".ans")); moveTo(el, "You said “" + said + "”"); }, REDUCED ? 0 : 900);
-  speak(line, r.state.locked ? null : beginListening);
+  const wasOpened = opened; if (r.intent === "goto") opened = true;
+  await refresh();
+  addlog(r.intent === "goto" && !wasOpened ? "Opened question " + paper.focus.number : (r.speak.length > 38 ? r.speak.slice(0, 38) + "…" : r.speak));
+  setTimeout(() => { const c = stageCur && stageCur.el; const el = c && (c.querySelector(".opt.sel") || c.querySelector(".dg img") || c.querySelector(".ans")); moveTo(el || canvas, "“" + said + "”"); }, REDUCED ? 0 : IN_MS + OUT_MS);
+  speak(r.speak, r.state.locked ? null : beginListening);
 }
 
 /* ---------- speech in (single utterance; interim shown live in the answer area) ---------- */
 function beginListening() {
   if (!SR || !sid || !listening || reading || rec || introActive) return;
-  const c = rec = new SR(); c.lang = $("lang").value; c.interimResults = true; c.continuous = false;
+  const c = rec = new SR(); c.lang = bcp(); c.interimResults = true; c.continuous = false;
   let got = false; setStatus();
   c.onresult = e => {
     let fin = "", tmp = "";
     for (let i = e.resultIndex; i < e.results.length; i++) (e.results[i].isFinal ? (fin += e.results[i][0].transcript) : (tmp += e.results[i][0].transcript));
     if (fin) { got = true; liveWrite(""); handle(fin); } else liveWrite(tmp);   // verbatim, no cleanup
   };
-  c.onerror = e => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { listening = false; setListenBtn(); note("The microphone is blocked. You can type in the box instead."); } };
+  c.onerror = e => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { listening = false; setListenBtn(); note(u("mic")); } };
   c.onend = () => { rec = null; setStatus(); if (!got && listening && !speaking && !reading) setTimeout(beginListening, 300); };
   try { c.start(); } catch (_) { rec = null; }
 }
-function setListenBtn() { $("listen").textContent = listening ? "Stop listening" : "Start listening"; $("listen").setAttribute("aria-pressed", listening); setStatus(); }
+function setListenBtn() { $("listen").textContent = listening ? u("unlisten") : u("listen"); $("listen").setAttribute("aria-pressed", listening); setStatus(); }
 function toggleListen() {
   listening = !listening; setListenBtn();
   if (listening) beginListening(); else if (rec) { rec.abort(); rec = null; setStatus(); }
 }
 
+/* ---------- language: recognition, voice, prompts and labels all follow the selector ---------- */
+function applyLang() {
+  document.documentElement.lang = bcp();
+  $("start").textContent = u("start"); $("stopread").textContent = u("stopread"); $("send").textContent = u("send");
+  $("textin").placeholder = u("ph2"); $("lblLang").textContent = u("lang"); $("lblVoice").textContent = u("voice");
+  $("replayMain").textContent = u("watch"); setListenBtn();
+  if (paper) { render(paper); if (!opened && sid) showOverview(paper); }
+  else if (introState === "done" && !sid) showWelcome();
+}
+$("lang").onchange = () => {
+  store.set(LANG_KEY, curLang()); loadVoices(); applyLang();
+  if (rec) { rec.abort(); rec = null; }                       // restart recognition in the new language
+  speak(u("langSet", langName()), beginListening);
+};
+$("voice").onchange = () => { store.set(VOICE_KEY + curLang(), $("voice").value); speak(u("langSet", langName())); };
+fillLangs(); loadVoices(); if (TTS) speechSynthesis.addEventListener("voiceschanged", () => { fillLangs(); loadVoices(); });
+
 /* ---------- wiring ---------- */
 $("start").onclick = async () => {
   if (sid) return; $("start").disabled = true;
-  swap('<div style="text-align:center;padding:20px 0"><div class="loader" style="margin:0 auto 22px"></div><p class="lead" style="margin-top:0">Reading your exam paper…</p></div>');
-  addlog("Paper received"); note("Reading your exam paper.");
-  const r = await (await fetch("/exam/start", { method: "POST" })).json(); sid = r.state.session_id;
+  present("loader", el => { el.innerHTML = `<div style="text-align:center;padding:20px 0"><div class="loader" style="margin:0 auto 22px"></div><p class="lead" style="margin-top:0">${esc(u("reading"))}</p></div>`; });
+  addlog("Paper received"); note(u("reading"));
+  const fd = new FormData(); fd.append("lang", curLang());
+  const r = await (await fetch("/exam/start", { method: "POST", body: fd })).json(); sid = r.state.session_id;
   ["send", "textin", "listen"].forEach(id => $(id).disabled = false);
-  if (!SR) note("Speech recognition is not available here. You can type answers and commands in the box."); else { listening = true; setListenBtn(); }
+  if (!SR) note(u("noSR")); else { listening = true; setListenBtn(); }
   await refresh();
   const token = ++reading; $("stopread").disabled = false;
-  setTimeout(() => {
-    showOverview(paper); addlog("Read paper aloud"); addlog("Announced 3 question types");
-    speak(overviewSpeech(paper), () => { if (token === reading) { reading = 0; $("stopread").disabled = true; beginListening(); } });
-  }, REDUCED ? 0 : 1300);
+  await wait(REDUCED ? 0 : OUT_MS + IN_MS + 200);
+  showOverview(paper); addlog("Read paper aloud"); addlog("Announced question types");
+  speak(overviewSpeech(paper), () => { if (token === reading) { reading = 0; $("stopread").disabled = true; beginListening(); } });
 };
 $("stopread").onclick = stopReading;
 $("listen").onclick = toggleListen;
-$("peekL").onclick = () => handle("pichla");
-$("peekR").onclick = () => handle("agla");
+$("peekL").onclick = () => handle("previous");
+$("peekR").onclick = () => handle("next");
 $("send").onclick = () => { const v = $("textin").value; $("textin").value = ""; handle(v); };
 $("textin").onkeydown = e => { if (e.key === "Enter") $("send").click(); };
 document.addEventListener("keydown", e => {
@@ -679,11 +788,15 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape" && reading) { stopReading(); return; }
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.ctrlKey || e.altKey || e.metaKey || !sid) return;
   const k = e.key.toLowerCase();
-  if (k === "s") toggleListen(); else if (k === "r") handle("dohrao");
-  else if (k === "n") handle("agla"); else if (k === "p") handle("pichla");
+  if (k === "s") toggleListen(); else if (k === "r") handle("repeat");
+  else if (k === "n") handle("next"); else if (k === "p") handle("previous");
 });
 if (!TTS) note("Speech output is not available; announcements appear as text and are read by your screen reader.");
-if (store.get(SEEN) || REDUCED) endIntro(); else $("begin").focus();
+// The intro plays on first load (after Begin). Repeat visits within a few hours go straight to the app;
+// "Watch intro" in the header (or ?intro=1) always replays it, so storage can never hide it for good.
+const seenAt = +store.get(SEEN) || 0;
+if (REDUCED || (!/[?&]intro=1/.test(location.search) && Date.now() - seenAt < INTRO_TTL)) endIntro(); else $("begin").focus();
+applyLang();
 </script>
 </body>
 </html>

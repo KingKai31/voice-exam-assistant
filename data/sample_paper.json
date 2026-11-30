@@ -2,7 +2,7 @@
   "synthetic": true,
   "note": "SYNTHETIC sample paper for testing the voice flow. Not taken from any real exam.",
   "title": "Sample Paper (synthetic)",
-  "instructions": "Answer all questions. Speak your answer, then say haan to confirm. Say agla for the next question and jama karo to submit.",
+  "instructions": "Answer all questions. Speak your answer, then say yes to confirm. Say next for the next question, and submit when you are done.",
   "questions": [
     {"number": 1, "type": "text",
      "prompt_text": "Explain in two or three sentences why we see lightning before we hear thunder."},
@@ -19,6 +19,8 @@
     {"number": 6, "type": "mcq",
      "prompt_text": "What is the capital of India?",
      "options": [{"id": "A", "text": "Mumbai"}, {"id": "B", "text": "Kolkata"},
-                 {"id": "C", "text": "New Delhi"}, {"id": "D", "text": "Chennai"}]}
+                 {"id": "C", "text": "New Delhi"}, {"id": "D", "text": "Chennai"}]},
+    {"number": 7, "type": "diagram",
+     "prompt_text": "Draw a series circuit with a battery, a switch and a bulb."}
   ]
 }

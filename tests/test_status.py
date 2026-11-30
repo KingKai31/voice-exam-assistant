@@ -13,8 +13,8 @@ def sts(c, sid):  # noqa: F811
 def test_fresh_session(c):  # noqa: F811
     sid = start(c)["state"]["session_id"]
     s = status(c, sid)
-    assert sts(c, sid) == ["current"] + ["unanswered"] * 5
-    assert s["summary"] == "0 of 6 done"
+    assert sts(c, sid) == ["current"] + ["unanswered"] * 6
+    assert s["summary"] == "0 of 7 done"
     assert [q["type"] for q in s["questions"]][:2] == ["text", "math"]
 
 
@@ -22,7 +22,7 @@ def test_answered_unconfirmed_then_confirmed(c):  # noqa: F811
     sid = start(c)["state"]["session_id"]
     say(c, sid, "my answer")
     say(c, sid, "agla")  # pending cleared by navigation; answer stays unconfirmed
-    assert sts(c, sid) == ["answered-unconfirmed", "current"] + ["unanswered"] * 4
+    assert sts(c, sid) == ["answered-unconfirmed", "current"] + ["unanswered"] * 5
     assert status(c, sid)["counts"]["answered_unconfirmed"] == 1
     say(c, sid, "pichla")
     say(c, sid, "my answer")
@@ -30,7 +30,7 @@ def test_answered_unconfirmed_then_confirmed(c):  # noqa: F811
     say(c, sid, "agla")
     assert sts(c, sid)[0] == "confirmed"
     s = status(c, sid)
-    assert s["counts"]["done"] == 1 and s["summary"] == "1 of 6 done"
+    assert s["counts"]["done"] == 1 and s["summary"] == "1 of 7 done"
 
 
 def test_skipped_and_counts(c):  # noqa: F811
@@ -38,11 +38,11 @@ def test_skipped_and_counts(c):  # noqa: F811
     for _ in range(4):
         say(c, sid, "agla")
     say(c, sid, "skip")  # MCQ skip marks Q5 skipped and moves to Q6
-    assert sts(c, sid) == ["unanswered"] * 4 + ["skipped", "current"]
+    assert sts(c, sid) == ["unanswered"] * 4 + ["skipped", "current", "unanswered"]
     s = status(c, sid)
-    assert s["summary"] == "0 of 6 done, 1 skipped"
-    assert s["counts"] == {"done": 0, "skipped": 1, "answered_unconfirmed": 0, "unanswered": 6}
-    assert s["current"] == 5 and s["total"] == 6
+    assert s["summary"] == "0 of 7 done, 1 skipped"
+    assert s["counts"] == {"done": 0, "skipped": 1, "answered_unconfirmed": 0, "unanswered": 7}
+    assert s["current"] == 5 and s["total"] == 7
     assert s["questions"][4]["type"] == "mcq"
 
 

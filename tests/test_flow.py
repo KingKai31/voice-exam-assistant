@@ -17,8 +17,8 @@ def say(c, sid, text):  # noqa: F811
 
 def test_sample_paper_is_synthetic():
     p = json.loads(PAPER.read_text(encoding="utf-8"))
-    assert p["synthetic"] is True and len(p["questions"]) == 6
-    assert {q["type"] for q in p["questions"]} == {"text", "math", "chemistry", "short", "mcq"}
+    assert p["synthetic"] is True and len(p["questions"]) == 7
+    assert {q["type"] for q in p["questions"]} == {"text", "math", "chemistry", "short", "mcq", "diagram"}
     assert "x square plus two x equals zero" in p["questions"][1]["prompt_text"]
 
 
@@ -41,22 +41,22 @@ def test_intents_have_hinglish_and_english():
 
 def test_start_reads_first_question(c):  # noqa: F811
     r = start(c)
-    assert r["state"]["current"] == 0 and r["state"]["total"] == 6
-    assert "Question 1 of 6" in r["speak"]
+    assert r["state"]["current"] == 0 and r["state"]["total"] == 7
+    assert "Question 1 of 7" in r["speak"]
     assert r["state"]["locked"] is False
 
 
 def test_next_prev_bounds(c):  # noqa: F811
     sid = start(c)["state"]["session_id"]
     assert say(c, sid, "pichla").json()["speak"] == "This is the first question."
-    for i in (1, 2, 3, 4, 5):
+    for i in (1, 2, 3, 4, 5, 6):
         r = say(c, sid, "agla").json()
-        assert r["state"]["current"] == i and f"Question {i + 1} of 6" in r["speak"]
+        assert r["state"]["current"] == i and f"Question {i + 1} of 7" in r["speak"]
     r = say(c, sid, "next").json()
-    assert r["state"]["current"] == 5 and "last question" in r["speak"]
-    assert say(c, sid, "previous").json()["state"]["current"] == 4
+    assert r["state"]["current"] == 6 and "last question" in r["speak"]
+    assert say(c, sid, "previous").json()["state"]["current"] == 5
     r = say(c, sid, "dohrao").json()
-    assert "Question 5 of 6" in r["speak"] and r["state"]["current"] == 4
+    assert "Question 6 of 7" in r["speak"] and r["state"]["current"] == 5
 
 
 def test_answer_parse_readback_confirm(c):  # noqa: F811
@@ -95,10 +95,10 @@ def test_review_then_submit_locks(c):  # noqa: F811
     st = r["state"]
     assert st["reviewing"] is True and st["locked"] is False
     assert [q["status"] for q in st["review"]] == ["confirmed", "unconfirmed",
-                                                  "unconfirmed", "unconfirmed", "unconfirmed", "unconfirmed"]
+                                                  "unconfirmed", "unconfirmed", "unconfirmed", "unconfirmed", "unconfirmed"]
     assert "Question 1: confirmed" in r["speak"] and "again" in r["speak"]
     r = say(c, sid, "submit").json()
-    assert r["state"]["locked"] is True and "locked" in r["speak"]
+    assert r["state"]["locked"] is True and "submitted" in r["speak"]
     assert c.get(f"/exam/{sid}").json()["locked"] is True
 
 
