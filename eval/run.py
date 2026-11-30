@@ -12,39 +12,38 @@ def load(name):
 
 
 def evaluate(data=None):
-    """Run every metric. `data` maps file stem -> loaded json (default: /eval/data)."""
-    d = data or {n: load(f"{n}.json") for n in
-                 ("math_parse", "diagram_spec", "command_intent", "verbatim_wer", "cleaning")}
+    """Run the regression unit checks. `data` maps file stem -> loaded json."""
+    d = data or {n: load(f"{n}.json") for n in ("math_parse", "diagram_spec", "command_intent")}
     rows = []
     for label, fn, cases in [
-        ("Math-parse accuracy", m.math_accuracy, d["math_parse"]["cases"]),
-        ("Diagram-parse accuracy", m.diagram_accuracy, d["diagram_spec"]["cases"]),
-        ("Command-intent accuracy", m.intent_accuracy, d["command_intent"]["cases"]),
-        ("Confirm-mapping accuracy", m.confirm_accuracy, d["command_intent"]["confirm_cases"]),
+        ("Math-parse", m.math_accuracy, d["math_parse"]["cases"]),
+        ("Diagram-parse", m.diagram_accuracy, d["diagram_spec"]["cases"]),
+        ("Command-intent", m.intent_accuracy, d["command_intent"]["cases"]),
+        ("Confirm-mapping", m.confirm_accuracy, d["command_intent"]["confirm_cases"]),
     ]:
-        acc, n = fn(cases)
-        rows.append((label, f"{acc:.1%}", n))
-    w, words = m.wer(d["verbatim_wer"]["cases"])
-    rows.append(("Verbatim WER (lower is better)", f"{w:.1%}", words))
-    cr = m.cleaning_report(d["cleaning"]["cases"])
-    return {"rows": rows, "cleaning": cr}
+        ok, n = fn(cases)
+        rows.append((label, f"{round(ok * n)}/{n}", n))
+    return {"rows": rows}
 
 
 def render(res):
-    cr = res["cleaning"]
     lines = ["# Eval results", "",
-             "All test sets are SYNTHETIC (hand-written, in eval/data). Deterministic, keyless.", "",
-             "| Metric | Value | N |", "|---|---|---|"]
+             "## Regression unit checks on author-written cases (NOT accuracy)", "",
+             "These cases were written by the author while building the parsers, so passing them "
+             "shows the code still does what it was written to do. They say nothing about how the "
+             "system performs on real students. Deterministic, keyless; N is the number of cases.", "",
+             "| Check | Passed | N |", "|---|---|---|"]
     lines += [f"| {a} | {b} | {c} |" for a, b, c in res["rows"]]
-    lines += ["", "## Headline: cleaned vs verbatim", "",
-              f"**{cr['misscored']} of {cr['total']} answers would be mis-scored** if a typical "
-              "cleaning pass (resolve self-corrections, drop fillers, collapse stutters, fix grammar) "
-              "were applied before scoring, versus the raw verbatim.",
-              "",
-              f"- Cleaned text differs from what the student said: {cr['altered']} of {cr['total']}.",
-              f"- Rubric score changes after cleaning: {cr['misscored']} of {cr['total']}.",
-              "- Rubric: all must_have phrases present, no must_not phrase present, on the "
-              "verbatim words. Verbatim capture keeps the record exactly as spoken.", ""]
+    lines += ["", "## Real-audio recognition accuracy", "",
+              "Not measured in this repository. Run `python -m eval.real` on real clips "
+              "(see eval/README.md) to get WER with confidence intervals and ready-to-send %; it "
+              "writes eval/real_results.md. No number is quoted here until that has been run.", "",
+              "## Verbatim vs cleaned text", "",
+              "Design argument, not a measurement: an engine that removes fillers, resolves "
+              "self-corrections or fixes grammar changes what the candidate said, so the exam "
+              "record keeps the engine text exactly as received and the raw audio beside it. "
+              "Whether a real cleaner changes marks has not been measured; it would need real clips "
+              "and a real LLM cleaner.", ""]
     return "\n".join(lines)
 
 

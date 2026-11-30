@@ -1,4 +1,5 @@
 import io
+import itertools
 import wave
 
 import pytest
@@ -17,7 +18,18 @@ def c(tmp_path, monkeypatch):
     capture.reset_engine()
 
 
+_n = itertools.count(1)
+
+
+def start_exam(c, candidate=None):
+    """Start an exam as a new candidate; the cookie jar then carries the credentials."""
+    return c.post("/exam/start", data={"candidate_id": candidate or f"cand-{next(_n)}"})
+
+
 def qid(c):
+    """A question in the caller's session (starting one if the client has none)."""
+    if "exam_token" not in c.cookies:
+        start_exam(c)
     return c.post("/question", json={"prompt_text": "Q1"}).json()["id"]
 
 

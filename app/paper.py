@@ -7,12 +7,13 @@ Answer storage, parsing and confirmation stay in app.flow; nothing here changes 
 """
 import json
 
-from fastapi import APIRouter, Form, HTTPException
+from fastapi import APIRouter, Form, HTTPException, Request
 from sqlmodel import Session
 
+from app import timer
 from app.capture import engine
 from app.flow import (POINT_TYPES, _latest, _questions, _reply, _say_question, _session,
-                      _status, load_paper)
+                      _before, _status, load_paper, trace_turn)
 from app.diagram import DiagramError, parse_description
 from app.i18n import lang_of
 from app.mcq import parse_options
@@ -54,7 +55,8 @@ def paper_state(db, s):
                       "options": parse_options(q.options_json), "status": st["questions"][i]["status"],
                       "focused": i == s.current,
                       "answer": _answer_view(a, bool(a and a.id == s.dictating_answer_id), q.type)})
-    return {"session_id": s.id, "title": paper.get("title", "Exam paper"),
+    return {"session_id": s.token, "candidate_id": s.candidate_id, "timer": timer.view(s),
+            "auto_submitted": s.auto_submitted, "title": paper.get("title", "Exam paper"),
             "instructions": paper.get("instructions") or DEFAULT_INSTRUCTIONS,
             "locked": s.locked, "reviewing": s.reviewing,
             "focus": {"index": s.current, "number": qs[s.current].number, "total": len(qs)},
@@ -62,15 +64,20 @@ def paper_state(db, s):
 
 
 @router.get("/{sid}/paper")
-def paper(sid: int):
+def paper(sid: str, request: Request):
     with Session(engine()) as db:
-        return paper_state(db, _session(db, sid))
+        return paper_state(db, _session(db, request, sid))
 
 
 @router.post("/{sid}/goto")
-def goto(sid: int, number: int | None = Form(None), kind: str | None = Form(None), lang: str = Form("en")):
+def goto(sid: str, request: Request, number: int | None = Form(None), kind: str | None = Form(None),
+         lang: str = Form("en")):
     with Session(engine()) as db:
-        s = _session(db, sid)
+        s = _session(db, request, sid)
+        before = _before(s)
+        if s.locked:
+            return trace_turn(db, s, f"goto {number or kind}",
+                              _reply(db, s, "goto", "The exam is submitted. You cannot move."), before, {})
         qs = _questions(db, s.id)
         if number is not None:
             idx = next((i for i, q in enumerate(qs) if q.number == number), None)
@@ -84,6 +91,7 @@ def goto(sid: int, number: int | None = Form(None), kind: str | None = Form(None
         else:
             raise HTTPException(422, "Give a question number or a kind.")
         if idx is None:
-            return _reply(db, s, "goto", miss)
+            return trace_turn(db, s, f"goto {number or kind}", _reply(db, s, "goto", miss), before, {})
         s.current, s.pending_answer_id, s.dictating_answer_id, s.reviewing = idx, None, None, False
-        return _reply(db, s, "goto", _say_question(qs, idx, lang_of(lang)))
+        return trace_turn(db, s, f"goto {number or kind}",
+                          _reply(db, s, "goto", _say_question(qs, idx, lang_of(lang))), before, {})

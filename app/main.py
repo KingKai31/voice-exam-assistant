@@ -1,12 +1,14 @@
 import io
-import os
 import wave
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from sqlmodel import Session
 
-from app.capture import check_text
+from app import llm, wispr
+from app.capture import authed, check_text, engine
 from app.capture import router as capture_router
 from app.diagram import router as diagram_router
 from app.flow import router as flow_router
@@ -19,6 +21,7 @@ app.include_router(capture_router)
 app.include_router(flow_router)
 app.include_router(diagram_router)
 app.include_router(paper_router)
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
 @app.exception_handler(OverflowError)
@@ -43,11 +46,14 @@ def health():
 
 @app.get("/config")
 def config():
-    return {"wispr_key_set": bool(os.getenv("WISPR_API_KEY"))}
+    """Which recogniser is active. Never returns a key."""
+    w = wispr.configured()
+    return {"wispr_key_set": w, "engine": "wispr" if w else "browser", "llm_enabled": llm.enabled()}
 
 
 @app.post("/intake")
-async def intake(transcript: str | None = Form(None), audio: UploadFile | None = File(None)):
+async def intake(request: Request, transcript: str | None = Form(None),
+                 audio: UploadFile | None = File(None)):
     check_text(transcript)
     if transcript and transcript.strip():
         return {"received": True, "transcript": transcript.strip()}
@@ -61,6 +67,14 @@ async def intake(transcript: str | None = Form(None), audio: UploadFile | None =
         raise HTTPException(400, "Audio must be a valid WAV file.")
     if rate != 16000:
         raise HTTPException(400, f"WAV must be 16kHz, got {rate}Hz.")
-    # Server-side speech-to-text needs a key; none is configured yet.
+    if wispr.configured():
+        with Session(engine()) as db:  # the Wispr quota is only spent for a real session
+            authed(db, request)
+        try:
+            r = wispr.transcribe(data)
+        except wispr.WisprError as e:
+            raise HTTPException(502, f"Transcription failed: {e}")
+        return {"received": True, "transcript": r["text"], "language": r["language"],
+                "audio_seconds": round(secs, 2), "engine": "wispr"}
     return {"received": True, "transcript": None, "audio_seconds": round(secs, 2),
             "note": "Speech-to-text key not set; use browser speech or send text."}

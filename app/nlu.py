@@ -144,9 +144,9 @@ def parse(text, strict=False, mcq=False):
 
 
 # ---- confirmation words (any language, any time) ----------------------------------------
-YES = set("""yes yeah yep yup ok okay correct right sure haan haa han ha sahi theek thik ho hoy hoi barobar
+YES = set("""yes confirm confirmed lock कन्फर्म yeah yep yup ok okay correct right sure haan haa han ha sahi theek thik ho hoy hoi barobar
     barobara bilkul hau ji होय हाँ हां हा हो सही ठीक बरोबर बिलकुल हौ ಹೌದು ಸರಿ ஆம் சரி అవును సరే""".split())
-NO = set("""no nope nah wrong nahi nahin nahee naahi na nako galat chukeeche chukicha chuk badlo repeat
+NO = set("""no redo dobara dobaara दोबारा nope nah wrong nahi nahin nahee naahi na nako galat chukeeche chukicha chuk badlo repeat
     नहीं नही नाही ना नको गलत चुकीचे बदलो ಇಲ್ಲ ಬೇಡ இல்லை வேண்டாம் కాదు వద్దు""".split())
 _NEG_ADJ = NO - {"na", "ना", "repeat", "badlo", "बदलो"}
 

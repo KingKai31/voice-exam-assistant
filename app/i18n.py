@@ -9,10 +9,11 @@ BCP47 = {"en": "en-IN", "hi": "hi-IN", "mr": "mr-IN", "kn": "kn-IN", "ta": "ta-I
 S = {
     "en": {
         "q_of": "Question {n} of {total}.", "option": "Option {id}: {text}.",
-        "yes_no": "Shall I keep it? Say yes to save it, or no, and we'll try again — there's no hurry.",
+        "yes_no": "Shall I keep it? Say yes or confirm to lock it in, or no or redo, and we'll try again — there's no hurry.",
+        "resumed": "Welcome back. You are on question {n} of {total}, and {mins} minutes remain.",
         "confirmed": "Lovely, that's saved. Say next whenever you're ready.",
         "redo": "Of course. Take your time, and say your answer again.",
-        "chose": "You chose option {id}.", "you_said": "Here's what I heard. {text}.",
+        "chose": "You chose option {id}.", "you_said": "Here's your full answer, exactly as I heard it. {text}.",
         "math_read": "I read the math as {n}.",
         "reask_opt": "I did not catch which option. Say option A, B, C or D, or say skip.",
         "last_q": "This is the last question. Say submit to finish.",
