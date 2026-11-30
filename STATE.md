@@ -1,6 +1,9 @@
 # STATE
 
 ## Last done
+Added .env.example (WISPR_API_KEY, LLM_API_KEY, EXAM_BASE_MINUTES, COMPENSATORY_MIN_PER_HOUR; all optional, blank).
+
+Previously:
 MCQ: choose() ignores filler, matches option text, resolves ordinal/cardinal clashes, None only on zero/conflicting options; MCQ answers lock immediately (no yes/no), a new option replaces; pending non-MCQ answers are replaced by a fresh answer (re-ask only if unusable). TTS speaks sentence-sized chunks, keep-alive every 5s. 386 tests pass.
 
 Earlier:
