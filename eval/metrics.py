@@ -1,18 +1,10 @@
 """Deterministic, keyless metrics. Every function takes plain case lists."""
-import re
 import unicodedata
 
 from app.capture import classify
 from app.diagram import DiagramError, parse_description
 from app.flow import intent_of
 from app.mathparse import parse_spoken
-
-FILLERS = {"um", "umm", "uh", "er", "erm", "like", "basically", "matlab"}
-FILLER_PHRASES = ["you know"]
-CORRECTION_MARKERS = ["no wait", "i mean", "sorry", "actually no", "scratch that", "matlab"]
-GRAMMAR = {"gonna": "going to", "wanna": "want to", "dont": "don't", "cant": "can't",
-           "recieve": "receive", "teh": "the", "alot": "a lot"}
-
 
 def norm(text):
     """Lowercase, drop punctuation, collapse spaces (for scoring only)."""
@@ -75,47 +67,17 @@ def _edit(ref, hyp):
     return prev[-1]
 
 
+def utterance_errors(reference, hypothesis):
+    """(word edits, reference words) for one utterance, after norm()."""
+    ref = norm(reference).split()
+    return _edit(ref, norm(hypothesis).split()), len(ref)
+
+
 def wer(cases, key="hypothesis"):
     """Corpus WER: total word edits / total reference words."""
     errs = words = 0
     for c in cases:
-        ref = norm(c["reference"]).split()
-        errs += _edit(ref, norm(c[key]).split())
-        words += len(ref)
+        e, n = utterance_errors(c["reference"], c[key])
+        errs += e
+        words += n
     return ratio(errs, words), words
-
-
-# ---- cleaned vs verbatim ----
-
-def clean(text):
-    """A typical 'smart' engine pass: resolve self-corrections, drop fillers,
-    collapse stutters, fix grammar. Deliberately simple and deterministic."""
-    t = " " + norm(text) + " "
-    for m in CORRECTION_MARKERS:
-        # keep what follows the marker, drop the word it corrects
-        t = re.sub(rf"\s\S+ {m} ", " ", t)
-    for p in FILLER_PHRASES:
-        t = t.replace(f" {p} ", " ")
-    words = [w for w in t.split() if w not in FILLERS]
-    out = []
-    for w in words:
-        if not out or out[-1] != w:
-            out.append(w)
-    return " ".join(GRAMMAR.get(w, w) for w in out)
-
-
-def rubric_score(text, case):
-    t = " " + norm(text) + " "
-    return (all(f" {norm(p)} " in t for p in case["must_have"])
-            and not any(f" {norm(p)} " in t for p in case["must_not"]))
-
-
-def cleaning_report(cases):
-    """altered: cleaned text differs from what was said.
-    misscored: rubric score on cleaned text differs from score on verbatim."""
-    altered = mis = 0
-    for c in cases:
-        cl = clean(c["verbatim"])
-        altered += cl != norm(c["verbatim"])
-        mis += rubric_score(cl, c) != rubric_score(c["verbatim"], c)
-    return {"total": len(cases), "altered": altered, "misscored": mis}

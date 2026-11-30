@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from app import capture
 from app.diagram import DiagramError, parse_description, readback, render_svg
 from app.main import app
+from tests.test_capture import qid
 
 
 def spec(t):
@@ -96,7 +97,7 @@ def c(tmp_path, monkeypatch):
 
 
 def answer(c, text):
-    q = c.post("/question", json={"prompt_text": "Draw"}).json()["id"]
+    q = qid(c)
     return c.post("/answer", data={"question_id": q, "transcript": text}).json()["id"]
 
 

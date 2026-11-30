@@ -37,9 +37,9 @@ def test_flow_points_verbatim_and_readback(c):  # noqa: F811
     assert r["intent"] == "dictating"
     r = say(c, sid, "end answer").json()
     assert r["intent"] == "answer"
-    assert r["speak"].startswith("Point one: Plants make FOOD using sunlight. "
+    assert r["speak"].startswith("Here is your full answer: Point one: Plants make FOOD using sunlight. "
                                  "Point two: oxygen is released.")
-    assert "haan" in r["speak"]
+    assert "confirm to lock" in r["speak"]
     a = r["state"]["answer"]
     assert json.loads(a["points_json"]) == ["Plants make FOOD using sunlight", "oxygen is released"]
     assert a["verbatim_text"] == ("point one Plants make FOOD using sunlight "
@@ -51,7 +51,7 @@ def test_flow_points_verbatim_and_readback(c):  # noqa: F811
 def test_flow_single_utterance_and_redo_keeps_old(c):  # noqa: F811
     sid = start(c)["state"]["session_id"]
     r = say(c, sid, "pehla point ek agla point do jawaab khatam").json()
-    assert r["speak"].startswith("Point one: ek. Point two: do.")
+    assert r["speak"].startswith("Here is your full answer: Point one: ek. Point two: do.")
     first = r["state"]["answer"]["id"]
     assert say(c, sid, "nahi").json()["intent"] == "redo"
     r = say(c, sid, "point one naya jawaab end answer").json()
@@ -66,7 +66,7 @@ def test_plain_answer_unaffected(c):  # noqa: F811
     a = r["state"]["answer"]
     assert r["intent"] == "answer" and a["points_json"] is None
     assert a["verbatim_text"] == "Photosynthesis makes food"
-    assert r["speak"].startswith("You said: Photosynthesis makes food.")
+    assert r["speak"].startswith("Here is your full answer: Photosynthesis makes food.")
 
 
 def test_command_abandons_dictation(c):  # noqa: F811

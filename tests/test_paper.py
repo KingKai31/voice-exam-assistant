@@ -45,7 +45,7 @@ def test_goto_kind_and_errors(c):  # noqa: F811
     assert c.post(f"/exam/{sid}/goto", data={"kind": "theory"}).json()["state"]["current"] == 0
     assert "no question 9" in c.post(f"/exam/{sid}/goto", data={"number": 9}).json()["speak"].lower()
     assert c.post(f"/exam/{sid}/goto").status_code == 422
-    assert c.get("/exam/999999/paper").status_code == 404
+    assert c.get("/exam/999999/paper").status_code == 403  # token of another session
 
 
 def test_paper_page_served(c):  # noqa: F811

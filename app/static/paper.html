@@ -212,10 +212,11 @@ select{max-width:190px}
 .dock .in::placeholder{color:#767676}
 .keys{font-size:11px;color:var(--gray);text-align:center}
 @media (max-height:900px){.keys{position:absolute;left:-9999px}}
-.mini{position:fixed;right:22px;bottom:22px;z-index:30;width:218px;background:rgba(255,255,255,.74);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:18px;padding:12px 14px;box-shadow:0 14px 34px rgba(165,70,124,.14)}
+.mini{position:fixed;right:22px;bottom:22px;z-index:30;width:270px;background:rgba(255,255,255,.74);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:18px;padding:12px 14px;box-shadow:0 14px 34px rgba(165,70,124,.14)}
 .mini h4{display:flex;align-items:center;gap:7px;font-size:10px;letter-spacing:2.2px;font-weight:600;color:var(--ink);margin-bottom:7px}
 .mini h4 i{width:6px;height:6px;border-radius:50%;background:var(--blue)}
-.mini .lg{font-size:11.5px;line-height:1.75;color:var(--gray);max-height:110px;overflow:hidden}
+.mini .lg{font-size:11.5px;line-height:1.75;color:var(--gray);max-height:150px;overflow:hidden}
+.pill#clock.warn{background:#fff1d6;border-color:#e0a030}.pill#clock.late{background:#ffe0e0;border-color:#d04040}
 .mini .lg .d{color:var(--plum);margin-right:4px}
 .mini .lg div{opacity:0;animation:fade .5s forwards}@keyframes fade{to{opacity:1}}
 @media (max-width:1180px){.mini{display:none}}
@@ -294,6 +295,8 @@ select{max-width:190px}
   <header class="top">
     <div class="logo" aria-label="SwarLekh"><div class="mk" id="hdrmark"></div><span class="wm" aria-hidden="true"><b>Swar</b>Lekh</span></div>
     <div class="tr">
+      <span class="pill" id="engine" title="Speech engine in use">Engine: …</span>
+      <span class="pill" id="clock" role="timer" aria-label="Time remaining" hidden>--:--</span>
       <span class="pill" id="pill" aria-hidden="true"><i></i><span id="pilltxt">Ready</span></span>
       <label class="fld"><span>Language</span><select id="lang"><option value="en-IN" selected>English (India)</option><option value="hi-IN">Hindi</option></select></label>
       <label class="fld"><span>Voice</span><select id="voice"></select></label>
@@ -309,6 +312,8 @@ select{max-width:190px}
   <p id="note" role="status"></p>
   <div class="dock">
     <div class="row">
+      <label for="cand" class="sr">Candidate ID</label>
+      <input type="text" class="in" id="cand" maxlength="64" autocomplete="off" placeholder="Candidate ID" style="max-width:170px">
       <button class="btn primary" id="start" accesskey="b">Start exam</button>
       <button class="btn" id="listen" accesskey="s" disabled aria-pressed="false">Start listening</button>
       <button class="btn" id="stopread" disabled>Stop reading</button>
@@ -326,11 +331,13 @@ select{max-width:190px}
 <div id="cursor" aria-hidden="true"><div class="pt"></div><div class="tag" id="ctag">…</div></div>
 <div id="announce" class="sr" aria-live="assertive"></div>
 
+<script src="/static/audio.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const TTS = !!window.speechSynthesis;
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let ENGINE = "browser";   // set from /config: "wispr" when the server holds a key
 const SEEN = "swarlekh_intro_seen", VOICE_KEY = "swarlekh_voice";
 const store = { get: k => { try { return localStorage.getItem(k); } catch (_) { return null; } },
                 set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
@@ -373,8 +380,10 @@ $("lang").onchange = () => { store.set(VOICE_KEY, ""); loadVoices(); };
 
 let introActive = true, muted = false;
 function setStatus() {
-  const p = $("pill"); p.className = "pill" + (speaking ? " speaking" : rec ? " listening" : "");
-  $("pilltxt").textContent = speaking ? "Speaking" : rec ? "Listening" : sid ? "Paused" : "Ready";
+  const p = $("pill"); p.className = "pill" + (speaking ? " speaking" : (ENGINE === "wispr" ? (listening && sid && Mic.ready) : rec) ? " listening" : "");
+  if (window.Mic) Mic.paused = speaking;
+  const hearing = ENGINE === "wispr" ? (listening && sid && Mic.ready) : rec;
+  $("pilltxt").textContent = speaking ? "Speaking" : hearing ? "Listening" : sid ? "Paused" : "Ready";
 }
 function stopSpeech() { spTok++; speaking = false; if (TTS) speechSynthesis.cancel(); setStatus(); }
 // Speaks sentence by sentence with short pauses; resolves true when finished, false if cancelled.
@@ -509,7 +518,7 @@ document.addEventListener("keydown", e => {
 const canvas = $("canvas"), cur = $("cursor"), ctag = $("ctag"), logEl = $("log");
 function addlog(t) {
   const d = document.createElement("div"); d.innerHTML = '<span class="d">●</span>'; d.appendChild(document.createTextNode(t));
-  logEl.appendChild(d); while (logEl.children.length > 6) logEl.removeChild(logEl.firstChild);
+  logEl.appendChild(d); while (logEl.children.length > 9) logEl.removeChild(logEl.firstChild);
 }
 function moveTo(el, tag) {
   if (!el) return; const r = el.getBoundingClientRect();
@@ -528,6 +537,9 @@ $("main").addEventListener("pointermove", e => {
   c.style.setProperty("--ry", ((e.clientX / innerWidth - .5) * 4).toFixed(2) + "deg"); c.style.setProperty("--rx", (1.2 - (e.clientY / innerHeight - .5) * 3).toFixed(2) + "deg");
 });
 
+let TOKEN_KEY = "exam_token", CAND_KEY = "exam_candidate", clockAt = 0, clockLeft = 0, clockTimer = 0, pollTimer = 0;
+const ss = { get: k => { try { return sessionStorage.getItem(k); } catch (_) { return null; } },
+  set: (k, v) => { try { sessionStorage.setItem(k, v); } catch (_) {} }, del: k => { try { sessionStorage.removeItem(k); } catch (_) {} } };
 let sid = null, paper = null, rec = null, listening = false, reading = 0, interim = "", opened = false, shownIdx = -1;
 const WORDS = { one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10,
   ek:1, do:2, teen:3, char:4, chaar:4, paanch:5, panch:5, chhe:6, che:6, saat:7, aath:8, nau:9, das:10 };
@@ -595,16 +607,42 @@ function render(p) {
 function liveWrite(text) { interim = text; if (paper && opened) showQuestion(paper); }
 
 /* ---------- server calls (existing endpoints; answer/parse/confirm logic untouched) ---------- */
-async function refresh() { const r = await fetch("/exam/" + sid + "/paper"); if (r.ok) render(await r.json()); }
-async function post(path, fields) {
+const authH = () => ({ Authorization: "Bearer " + sid });
+async function refresh() { const r = await fetch("/exam/" + sid + "/paper", { headers: authH() }); if (r.ok) { const p = await r.json(); setClock(p.timer); render(p); } }
+async function post(path, fields, blob) {
   const fd = new FormData(); Object.entries(fields).forEach(([k, v]) => fd.append(k, v));
-  const res = await fetch("/exam/" + sid + path, { method: "POST", body: fd });
+  if (blob) fd.append("audio", blob, "utterance.wav");
+  const res = await fetch("/exam/" + sid + path, { method: "POST", body: fd, headers: authH() });
   const r = await res.json();
   if (!res.ok) { speak(r.detail || "Something went wrong.", beginListening); return null; }
   return r;
 }
+/* agent step-trace: intent -> action -> verification -> result, shown in the AGENT panel */
+function logTrace(t) {
+  if (!t) return; const cut = (x, n) => x.length > n ? x.slice(0, n) + "…" : x;
+  addlog("intent: " + (t.intent || "none") + " (" + t.path + ")"); addlog("action: " + cut(t.action, 34));
+  addlog("verify " + (t.verification.ok ? "✓ " : "✗ ") + cut(t.verification.detail, 30)); addlog("result: " + cut(t.result || "", 34));
+}
+/* ---------- exam clock: server is the authority; this only displays and speaks warnings ---------- */
+function fmt(sec) { const m = Math.floor(sec / 60), s = sec % 60; return (m >= 60 ? Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0"); }
+function setClock(t) {
+  if (!t) return; clockLeft = t.remaining_seconds; clockAt = Date.now(); $("clock").hidden = false;
+  if (!clockTimer) clockTimer = setInterval(tickClock, 1000); tickClock();
+}
+function tickClock() {
+  const left = Math.max(0, clockLeft - Math.floor((Date.now() - clockAt) / 1000));
+  $("clock").textContent = "Time " + fmt(left); $("clock").className = "pill" + (left <= 60 ? " late" : left <= 300 ? " warn" : "");
+}
+async function pollClock() {
+  if (!sid) return; let t;
+  try { const r = await fetch("/exam/" + sid + "/timer", { headers: authH() }); if (!r.ok) return; t = await r.json(); } catch (_) { return; }
+  setClock(t);
+  if (t.warning) { addlog(t.speak); $("note").classList.add("warn"); speak(t.speak, beginListening); }
+  if (t.locked && !wasLocked) { wasLocked = true; speak(t.auto_submitted ? "Time is up. Your exam has been submitted automatically." : "Your exam is submitted.", null); refresh(); }
+}
+let wasLocked = false;
 const KIND_WORD = /(mcq|theory|numerical|numeric|math|maths|chemistry|short)/;
-async function handle(text) {
+async function handle(text, blob, eng) {
   if (!sid || !text.trim()) return;
   interim = ""; reading = 0; $("stopread").disabled = true;
   const t = norm(text); let r = null, said = text.length > 34 ? text.slice(0, 34) + "…" : text;
@@ -623,11 +661,11 @@ async function handle(text) {
     if (/^(agla|next|start|shuru|begin|pehla|first)$/.test(t)) r = await post("/goto", { number: paper.questions[0].number });
     else { speak("Please say, for example, 'first MCQ', 'theory question', or 'question three'.", beginListening); return; }
   }
-  else r = await post("/say", { text });
+  else r = await post("/say", { text, engine: eng || "typed" }, blob);
   if (!r) return;
   const wasOpened = opened; opened = true; await refresh();
   const line = pol(r.speak);
-  addlog(wasOpened ? (line.length > 38 ? line.slice(0, 38) + "…" : line) : "Opened question " + paper.focus.number);
+  if (wasOpened) logTrace(r.trace); else addlog("Opened question " + paper.focus.number);
   const c = canvas.querySelector(".card.in:not(.out)") || canvas.lastElementChild;
   setTimeout(() => { const el = c && (c.querySelector(".opt.sel") || c.querySelector(".ans")); moveTo(el, "You said “" + said + "”"); }, REDUCED ? 0 : 900);
   speak(line, r.state.locked ? null : beginListening);
@@ -635,13 +673,14 @@ async function handle(text) {
 
 /* ---------- speech in (single utterance; interim shown live in the answer area) ---------- */
 function beginListening() {
+  if (ENGINE === "wispr") { setStatus(); return; }   // Wispr mode listens through the mic VAD
   if (!SR || !sid || !listening || reading || rec || introActive) return;
   const c = rec = new SR(); c.lang = $("lang").value; c.interimResults = true; c.continuous = false;
-  let got = false; setStatus();
+  let got = false; if (window.Mic) Mic.mark(); setStatus();
   c.onresult = e => {
     let fin = "", tmp = "";
     for (let i = e.resultIndex; i < e.results.length; i++) (e.results[i].isFinal ? (fin += e.results[i][0].transcript) : (tmp += e.results[i][0].transcript));
-    if (fin) { got = true; liveWrite(""); handle(fin); } else liveWrite(tmp);   // verbatim, no cleanup
+    if (fin) { got = true; liveWrite(""); handle(fin, window.Mic && Mic.take(), "browser"); } else liveWrite(tmp);   // verbatim, no cleanup
   };
   c.onerror = e => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { listening = false; setListenBtn(); note("The microphone is blocked. You can type in the box instead."); } };
   c.onend = () => { rec = null; setStatus(); if (!got && listening && !speaking && !reading) setTimeout(beginListening, 300); };
@@ -650,17 +689,52 @@ function beginListening() {
 function setListenBtn() { $("listen").textContent = listening ? "Stop listening" : "Start listening"; $("listen").setAttribute("aria-pressed", listening); setStatus(); }
 function toggleListen() {
   listening = !listening; setListenBtn();
-  if (listening) beginListening(); else if (rec) { rec.abort(); rec = null; setStatus(); }
+  if (listening) beginListening(); else if (rec) { rec.abort(); rec = null; setStatus(); } else setStatus();
 }
 
 /* ---------- wiring ---------- */
+/* Engine badge comes from /config; the key itself never reaches the page. */
+async function loadConfig() {
+  try { const c = await (await fetch("/config")).json(); ENGINE = c.engine === "wispr" ? "wispr" : "browser"; } catch (_) {}
+  $("engine").textContent = "Engine: " + (ENGINE === "wispr" ? "Wispr" : "Browser");
+  $("engine").title = ENGINE === "wispr" ? "Speech is transcribed on the server by Wispr" : "Speech is transcribed by the browser; audio is still kept for audit";
+}
+async function startMic() {
+  const ok = await Mic.start();
+  if (ENGINE === "wispr") {
+    if (!ok) { note("The microphone is unavailable, so Wispr cannot hear you. You can type in the box."); return; }
+    Mic.vad(async blob => {
+      if (!sid || !listening || reading) return;
+      const fd = new FormData(); fd.append("audio", blob, "utterance.wav");
+      try {
+        const res = await fetch("/exam/" + sid + "/transcribe", { method: "POST", body: fd, headers: authH() });
+        const r = await res.json();
+        if (!res.ok) { speak(r.detail || "I could not transcribe that. Please say it again.", beginListening); return; }
+        if (r.text && r.text.trim()) handle(r.text, blob, "wispr");
+      } catch (_) { speak("I could not reach the server. Please say it again, or type.", beginListening); }
+    });
+  } else if (!ok) addlog("Audio capture unavailable");
+}
+function enableExam() {
+  ["send", "textin", "listen"].forEach(id => $(id).disabled = false);
+  $("cand").disabled = true; $("start").disabled = true;
+  if (ENGINE !== "wispr" && !SR) note("Speech recognition is not available here. You can type answers and commands in the box.");
+  else { listening = true; setListenBtn(); }
+  clearInterval(pollTimer); pollTimer = setInterval(pollClock, 5000);
+}
 $("start").onclick = async () => {
-  if (sid) return; $("start").disabled = true;
+  if (sid) return;
+  const cand = $("cand").value.trim();
+  if (!cand) { note("Enter your candidate ID first."); $("cand").focus(); return; }
+  $("start").disabled = true;
   swap('<div style="text-align:center;padding:20px 0"><div class="loader" style="margin:0 auto 22px"></div><p class="lead" style="margin-top:0">Reading your exam paper…</p></div>');
   addlog("Paper received"); note("Reading your exam paper.");
-  const r = await (await fetch("/exam/start", { method: "POST" })).json(); sid = r.state.session_id;
-  ["send", "textin", "listen"].forEach(id => $(id).disabled = false);
-  if (!SR) note("Speech recognition is not available here. You can type answers and commands in the box."); else { listening = true; setListenBtn(); }
+  const fd = new FormData(); fd.append("candidate_id", cand);
+  const res = await fetch("/exam/start", { method: "POST", body: fd, headers: ss.get(TOKEN_KEY) ? { Authorization: "Bearer " + ss.get(TOKEN_KEY) } : {} });
+  const r = await res.json();
+  if (!res.ok) { $("start").disabled = false; showWelcome(); speak(typeof r.detail === "string" ? r.detail : "Could not start the exam.", null); return; }
+  sid = r.token; ss.set(TOKEN_KEY, sid); ss.set(CAND_KEY, cand);
+  await startMic(); enableExam();
   await refresh();
   const token = ++reading; $("stopread").disabled = false;
   setTimeout(() => {
@@ -668,6 +742,17 @@ $("start").onclick = async () => {
     speak(overviewSpeech(paper), () => { if (token === reading) { reading = 0; $("stopread").disabled = true; beginListening(); } });
   }, REDUCED ? 0 : 1300);
 };
+/* Reload: the token in sessionStorage restores the exact server-side state (question, answers, clock). */
+async function resumeExam() {
+  const t = ss.get(TOKEN_KEY); if (!t) return false;
+  const res = await fetch("/exam/me", { headers: { Authorization: "Bearer " + t } });
+  if (!res.ok) { ss.del(TOKEN_KEY); return false; }
+  const r = await res.json(); sid = t; $("cand").value = r.state.candidate_id || ss.get(CAND_KEY) || "";
+  wasLocked = r.state.locked; await startMic(); enableExam(); if (r.state.locked) { $("listen").disabled = true; }
+  opened = true; await refresh(); addlog("Resumed session");
+  speak(r.speak, r.state.locked ? null : beginListening);
+  return true;
+}
 $("stopread").onclick = stopReading;
 $("listen").onclick = toggleListen;
 $("peekL").onclick = () => handle("pichla");
@@ -683,6 +768,9 @@ document.addEventListener("keydown", e => {
   else if (k === "n") handle("agla"); else if (k === "p") handle("pichla");
 });
 if (!TTS) note("Speech output is not available; announcements appear as text and are read by your screen reader.");
+loadConfig().then(async () => {
+  if (ss.get(TOKEN_KEY)) { endIntro(true); if (!await resumeExam()) showWelcome(); }
+});
 if (store.get(SEEN) || REDUCED) endIntro(); else $("begin").focus();
 </script>
 </body>
