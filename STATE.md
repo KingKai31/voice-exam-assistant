@@ -1,7 +1,7 @@
 # STATE
 
 ## Last done
-Fixed a false self-check failure ("no answer row") on instantly locked MCQ answers: the check now verifies the saved, locked row. 387 tests pass. Not yet committed. Demo video re-recorded with the fix.
+Fixed a false self-check failure ("no answer row") on instantly locked MCQ answers: the check now verifies the saved, locked row. 387 tests pass. Committed on branch fix-mcq-self-check. Demo video re-recorded with the fix.
 
 Earlier:
 MCQ: choose() ignores filler, matches option text, resolves ordinal/cardinal clashes, None only on zero/conflicting options; MCQ answers lock immediately (no yes/no), a new option replaces; pending non-MCQ answers are replaced by a fresh answer (re-ask only if unusable). TTS speaks sentence-sized chunks, keep-alive every 5s. 386 tests pass.
