@@ -229,6 +229,41 @@ select{max-width:190px}
 #cursor{position:fixed;z-index:50;pointer-events:none;left:-60px;top:-60px;transition:left .9s cubic-bezier(.5,.05,.2,1),top .9s cubic-bezier(.5,.05,.2,1)}
 #cursor .pt{width:15px;height:15px;border-radius:50%;background:var(--blue);box-shadow:0 0 20px 5px rgba(0,74,253,.55)}
 #cursor .tag{position:absolute;left:22px;top:-5px;white-space:nowrap;font-size:12px;padding:5px 11px;border-radius:8px;background:var(--blue);color:#fff;max-width:300px;overflow:hidden;text-overflow:ellipsis}
+/* ---- design tokens: spacing + type scale, shared component style ---- */
+:root{--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;
+  --t-xs:12px;--t-sm:13px;--t-md:16px;--t-lg:21px;--r-sm:12px;--r-md:16px;--r-pill:30px;
+  --shadow:0 8px 22px rgba(165,70,124,.16);--ring:0 0 0 3px rgba(0,74,253,.4);--ease:.25s ease}
+.btn,select,.in{min-height:40px;transition:box-shadow var(--ease),transform var(--ease),border-color var(--ease),background var(--ease)}
+.btn{font-size:var(--t-sm)}
+.btn:focus-visible,.in:focus-visible,select:focus-visible,.peek:focus-visible{outline:none;box-shadow:var(--ring);border-color:var(--blue)}
+.in{font-size:var(--t-sm);border-radius:var(--r-pill)}
+.top{padding:var(--s4) clamp(var(--s4),3vw,40px) var(--s2);gap:var(--s3) var(--s5)}
+.tr{gap:var(--s2) var(--s3)}
+.sub{padding:var(--s2) var(--s5);gap:var(--s2) var(--s4);font-size:var(--t-sm);min-height:2.6em}
+#note{min-height:3em;padding:var(--s1) var(--s5);margin-bottom:var(--s2);font-size:var(--t-sm);transition:color var(--ease)}
+#note.warn{color:#8a5a00;font-weight:600}
+.dock{margin-bottom:var(--s3);padding:var(--s3) var(--s4);border-radius:var(--r-md);gap:var(--s2)}
+.dock .row{gap:var(--s2)}
+#cand{max-width:170px}
+.mini .lg{height:150px}
+.ans{min-height:5em}
+.qtext{min-height:2.7em}
+.card .lead,.m,.hint{max-width:62ch}
+#pos{min-width:8em;text-align:center}
+.pill{min-height:30px}
+.pill#clock[hidden]{display:none}
+.canvas .card>div[style*="text-align:center"]{min-height:160px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+@media (max-width:640px){
+  .top{justify-content:center}.logo,.tr{justify-content:center}
+  select{max-width:150px}
+  .card{width:94vw;border-radius:var(--r-md);padding:var(--s4)}
+  .card .big{font-size:24px}.qtext{font-size:20px}.ask{font-size:var(--t-md)}
+  .dock{width:96vw;padding:var(--s2) var(--s3)}.dock .in{min-width:0;flex:1 1 9em}
+  #note{padding:0 var(--s3);font-size:var(--t-xs)}
+  .ictl{top:12px;right:12px}.ib{padding:7px 12px;font-size:12px}
+  .gate h1{font-size:34px}
+}
+@media (max-height:620px){.sub{display:none}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -319,7 +354,7 @@ select{max-width:190px}
   <div class="dock">
     <div class="row">
       <label for="cand" class="sr">Candidate ID</label>
-      <input type="text" class="in" id="cand" maxlength="64" autocomplete="off" placeholder="Candidate ID" style="max-width:170px">
+      <input type="text" class="in" id="cand" maxlength="64" autocomplete="off" placeholder="Candidate ID">
       <button class="btn primary" id="start" accesskey="b">Start exam</button>
       <button class="btn" id="listen" accesskey="s" disabled aria-pressed="false">Start listening</button>
       <button class="btn" id="stopread" disabled>Stop reading</button>
@@ -476,23 +511,40 @@ function speakSeq(text, lc) {
   const tok = ++spTok; lc = lc || curLang();
   return new Promise(res => {
     if (!TTS || (introActive && muted)) { res(true); return; }
-    speechSynthesis.cancel();
-    const parts = text.split(/(?<=[.!?।॥])\s+/); let k = 0; speaking = true; setStatus();
-    const v = voiceFor(lc), code = (LANGS.find(l => l[0] === lc) || LANGS[0])[1];
-    (function next() {
+    // A new speech call supersedes any older one (deliberate); nothing is cancelled to "move on".
+    if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+    clearInterval(keepAlive);
+    speaking = true; setStatus();
+    voicesReady().then(() => {
       if (tok !== spTok) { res(false); return; }
-      if (k >= parts.length) { speaking = false; setStatus(); res(true); return; }
-      const s = parts[k++].trim(); if (!s) { next(); return; }
-      const ut = new SpeechSynthesisUtterance(s);
-      if (v) { ut.voice = v; ut.lang = v.lang; } else ut.lang = code;
-      ut.rate = .9; ut.pitch = 1.03;
-      let fired = false, w = 0;
-      const fin = () => { if (fired) return; fired = true; clearTimeout(w); if (tok !== spTok) { res(false); return; } setTimeout(next, /[.!?।]$/.test(s) ? 450 : 220); };
-      ut.onend = ut.onerror = fin;
-      w = setTimeout(() => { speechSynthesis.cancel(); fin(); }, Math.max(3000, s.length * 95) + 2500);
-      speechSynthesis.speak(ut);
-    })();
+      const parts = text.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean); let k = 0;
+      const v = voiceFor(lc), code = (LANGS.find(l => l[0] === lc) || LANGS[0])[1];
+      const finish = ok => { clearInterval(keepAlive); if (tok === spTok) { speaking = false; setStatus(); } res(ok && tok === spTok); };
+      keepAlive = setInterval(() => { if (speaking && speechSynthesis.speaking) speechSynthesis.resume(); }, 8000);
+      (function next() {
+        if (tok !== spTok) { finish(false); return; }
+        if (k >= parts.length) { finish(true); return; }
+        const s = parts[k++];
+        const ut = new SpeechSynthesisUtterance(s);
+        if (v) { ut.voice = v; ut.lang = v.lang; } else ut.lang = code;
+        ut.rate = RATE; ut.pitch = 1.02;
+        let fired = false, w = 0;
+        const fin = () => { if (fired) return; fired = true; clearTimeout(w); setTimeout(next, k < parts.length ? 80 : 0); };
+        ut.onend = ut.onerror = fin;
+        w = setTimeout(fin, (s.length / (RATE * 14) + 3) * 1000);   // generous fallback only; never cancels
+        speechSynthesis.speak(ut);
+      })();
+    });
   });
+}
+const RATE = .95; let keepAlive = 0;
+function voicesReady() {   // resolves once voices exist (or after 1.5s), so the first line uses the right voice
+  if (!TTS || allVoices().length) return Promise.resolve();
+  return new Promise(r => { const t = setTimeout(done, 1500); function done() { clearTimeout(t); speechSynthesis.removeEventListener("voiceschanged", done); r(); } speechSynthesis.addEventListener("voiceschanged", done); });
+}
+function warmUp() {   // near-silent word so the first real line doesn't stutter
+  if (!TTS) return;
+  try { const u0 = new SpeechSynthesisUtterance("ok"); u0.volume = .01; u0.rate = 2; speechSynthesis.speak(u0); } catch (e) {}
 }
 function note(t) { $("note").textContent = t; $("announce").textContent = ""; setTimeout(() => $("announce").textContent = t, 30); }
 function speak(t, done) { note(t); speakSeq(t).then(ok => { if (ok && done) done(); }); }
@@ -574,7 +626,7 @@ async function beat(i, id) {
 }
 async function playIntro() {
   const id = ++run; introState = "playing"; introActive = true; $("gate").classList.add("gone");
-  delete intro.dataset.beat; stopSpeech(); stopPad(); startAudio();
+  delete intro.dataset.beat; stopSpeech(); warmUp(); stopPad(); startAudio();
   for (let i = 0; i < BEATS.length; i++) { await beat(i, id); if (id !== run) return; }
   if (id === run) endIntro();
 }
