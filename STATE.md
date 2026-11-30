@@ -1,7 +1,8 @@
 # STATE
 
 ## Last done
-Live exam paper view at /paper (app/static/paper.html, app/paper.py). Renders title, instructions, every question with an answer area; reads the paper aloud on start; voice/typed "question N", "theory/math/mcq question", agla/pichla move a CSS-3D camera focus (scroll + zoom/tilt, others recede); recognised speech is written live (interim greyed), points as "1. 2.", MCQ option, math notation, confirmed answers lock. New GET /exam/{id}/paper and POST /exam/{id}/goto; answer/parse/confirm logic untouched. Keyboard keys S/R/N/P, typed fallback, reduced-motion respected. 193 tests pass; Docker not buildable here.
+Main view re-themed dark (near-black with pink/plum/blue glows, light text); the active question is the single white card (black/gray text, blue glow), other cards are dark glass. Intro, logic and log unchanged. (Earlier:)
+SwarLekh UI restyle of /paper (app/static/paper.html only; server and flow logic untouched). One-time skippable intro (crimson/sky, white text, remembered in localStorage), zoom into main (flamingo/plum, black text), card-swap between steps, small bottom-right agent log, glowing cursor with label. Start reads title, question count and the 3 kinds aloud, then waits for a spoken command (first MCQ / theory question / numerical / agla / question N) before opening a question via /goto. Answer, parse, confirm, lock unchanged. Live region, keyboard keys, typed fallback, reduced-motion kept. 193 tests pass; browser smoke OK without speech APIs; Docker not buildable here.
 
 ## Next step
-Author: `docker compose up --build`, open /paper in Chrome, try voice navigation and dictation.
+Author: `docker compose up --build`, open /paper in Chrome, verify voice flow. Confirm or replace the intro stat "27 lakh+ [verify figure]".
