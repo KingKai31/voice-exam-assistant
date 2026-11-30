@@ -19,6 +19,7 @@ import hashlib
 import json
 import logging
 import os
+import secrets
 import time
 import unicodedata
 from pathlib import Path
@@ -32,10 +33,20 @@ from app.capture import (MAX_AUDIO, Answer, ExamSession, Question, TraceEvent, a
                          _now)
 from app.diagram import DiagramError, describe, parse_description, save_diagram
 from app.i18n import lang_of, t
+from app.mathspeak import spoken_math
 from app.mcq import choose, is_skip, parse_options
 from app.stats import wilson
 
 log = logging.getLogger("exam")
+MATH_TYPES = ("math", "numerical", "chemistry")
+
+
+def math_view(qtype, a):
+    """{"latex", "spoken"} for a math-type answer that parsed and can be voiced, else None."""
+    sp = spoken_math(a.parsed_latex) if qtype in MATH_TYPES and a and a.parsed_latex else None
+    return {"latex": a.parsed_latex, "spoken": sp} if sp else None
+
+
 POINT_TYPES = ("text", "short")  # theory questions that accept point-wise dictation
 PAPER = Path(__file__).parent.parent / "data" / "sample_paper.json"
 
@@ -109,7 +120,7 @@ def _state(db, s):
             "question": {"id": q.id, "number": q.number, "type": q.type,
                          "prompt_text": q.prompt_text,
                          "options": parse_options(q.options_json), "skipped": q.skipped},
-            "answer": a.model_dump(mode="json") if a else None,
+            "answer": ({**a.model_dump(mode="json"), **(math_view(q.type, a) or {})} if a else None),
             "pending_answer_id": s.pending_answer_id, "review": _review(db, qs)}
 
 
@@ -140,12 +151,14 @@ def _candidate_key(label):
 
 
 @router.post("/start")
-def start(request: Request, response: Response, candidate_id: str = Form(...), lang: str = Form("en")):
+def start(request: Request, response: Response, candidate_id: str = Form(""), lang: str = Form("en")):
     """Start the exam for a candidate, or resume it if the caller already holds that
     candidate's token. A second start for the same candidate without the token is
     refused (no retakes): the invigilator must reset the record."""
     lang = lang_of(lang)
     label = " ".join(candidate_id.split())
+    if not label:  # optional id: an anonymous guest candidate, so nobody is walled off
+        label = "guest-" + secrets.token_hex(4)
     if not 1 <= len(label) <= 64:
         raise HTTPException(422, "Candidate id must be 1 to 64 characters.")
     key = _candidate_key(label)
@@ -552,7 +565,10 @@ def _turn(db, s, text, u, ctx, lang, choose_mode):
     db.add(a); db.commit(); db.refresh(a)
     s.pending_answer_id, s.reviewing = a.id, False
     speak = t(lang, "you_said", text=text) + " "
-    if a.parsed_notation:
+    heard = math_view(q.type, a)
+    if heard:  # math answers are read back as natural speech, never raw words or LaTeX
+        speak = t(lang, "math_heard", s=heard["spoken"]) + " "
+    elif a.parsed_notation:
         speak += t(lang, "math_read", n=a.parsed_notation) + " "
     if a.repair_text:
         speak += f"I may have misheard. Did you mean: {a.repair_text}? Say suggestion to use that. "
