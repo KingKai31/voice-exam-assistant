@@ -1,59 +1,129 @@
 <!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"><title>Voice Exam Assistant</title></head>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice Exam Assistant</title>
+<style>
+:root {
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --t-sm: 0.875rem; --t-md: 1rem; --t-lg: 1.25rem; --t-xl: 1.5rem; --lh: 1.5;
+  --bg: #f5f6f8; --card: #fff; --ink: #1c2330; --muted: #5a6475; --line: #d5d9e0;
+  --accent: #1f5fd6; --accent-ink: #fff; --ok: #176b3a; --err: #b3261e;
+  --radius: 10px; --shadow: 0 1px 2px rgba(20,30,50,.08), 0 2px 8px rgba(20,30,50,.06);
+  --focus: 0 0 0 3px rgba(31,95,214,.45); --ease: 160ms ease;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: var(--t-md)/var(--lh) system-ui, -apple-system, "Segoe UI", sans-serif; }
+.wrap { max-width: 760px; margin: 0 auto; padding: var(--s5) var(--s4) var(--s6); display: flex; flex-direction: column; gap: var(--s4); }
+h1 { font-size: var(--t-xl); margin: 0; line-height: 1.2; }
+h2 { font-size: var(--t-lg); margin: 0; line-height: 1.2; }
+p { margin: 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: var(--s4); display: flex; flex-direction: column; gap: var(--s3); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.muted { color: var(--muted); font-size: var(--t-sm); }
+button, select, input[type=text], textarea { font: inherit; color: inherit; min-height: 44px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; padding: var(--s2) var(--s3); transition: box-shadow var(--ease), background var(--ease), border-color var(--ease); }
+input[type=text], textarea { flex: 1 1 200px; min-width: 0; width: 100%; }
+textarea { resize: vertical; }
+button { cursor: pointer; box-shadow: var(--shadow); background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.secondary { background: #fff; color: var(--accent); }
+button:hover:not(:disabled) { filter: brightness(1.07); }
+button:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+:focus-visible { outline: none; box-shadow: var(--focus); border-color: var(--accent); }
+.q { font-size: var(--t-lg); min-height: 3em; }
+.log { min-height: 3em; padding: var(--s3); border: 1px dashed var(--line); border-radius: var(--radius); background: #fafbfc; overflow-wrap: anywhere; white-space: pre-wrap; }
+.log:empty::before { content: attr(data-empty); color: var(--muted); }
+.status { min-height: 1.5em; font-size: var(--t-sm); color: var(--muted); display: flex; align-items: center; gap: var(--s2); }
+.status.listening { color: var(--accent); }
+.status.listening::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); animation: pulse 1.1s ease-in-out infinite; }
+.status.loading::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+.status.error { color: var(--err); }
+.status.ok { color: var(--ok); }
+ul { margin: 0; padding-left: var(--s5); min-height: 1.5em; }
+#dsvg { min-height: 120px; }
+#dsvg img { max-width: 100%; height: auto; }
+pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@keyframes pulse { 50% { opacity: .3; transform: scale(.7); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 480px) { .wrap { padding: var(--s3); } button { flex: 1 1 auto; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
 <body>
+<main class="wrap">
 <h1>Voice Exam Assistant</h1>
-<p id="keystatus"></p>
-<p>
-  <label>Language:
+<p id="keystatus" class="status loading" role="status">Checking setup…</p>
+<div class="card">
+  <div class="row">
+    <label for="lang">Language</label>
     <select id="lang"><option value="hi-IN">hi-IN</option><option value="en-IN" selected>en-IN</option></select>
-  </label>
-  <button id="rec">Record</button>
-  <span id="speechstatus"></span>
-</p>
-<section id="exam" aria-live="polite" style="border:2px solid #333;padding:8px;margin:8px 0">
+    <button id="rec">Record</button>
+  </div>
+  <p id="speechstatus" class="status" role="status"></p>
+</div>
+<section id="exam" class="card" aria-live="polite">
   <h2>Exam</h2>
-  <button id="examstart">Start sample exam</button>
-  <button id="examspeak" disabled>Speak (answer or command)</button>
-  <label><input type="checkbox" id="autolisten" checked> Listen after each reply</label>
-  <p id="examq" style="font-size:1.4em"></p>
-  <p>Commands: agla/next, pichla/previous, dohrao/repeat question, jawaab suno/read my answer, jama karo/submit. After an answer: haan / nahi.</p>
-  <input id="examtext" size="60" placeholder="Or type here" disabled> <button id="examsend" disabled>Send</button>
-  <p id="examsaid"></p>
+  <div class="row">
+    <button id="examstart">Start sample exam</button>
+    <button id="examspeak" class="secondary" disabled>Speak (answer or command)</button>
+    <label><input type="checkbox" id="autolisten" checked> Listen after each reply</label>
+  </div>
+  <p id="examq" class="q"></p>
+  <p class="muted">Commands: agla/next, pichla/previous, dohrao/repeat question, jawaab suno/read my answer, jama karo/submit. After an answer: haan / nahi.</p>
+  <div class="row">
+    <input type="text" id="examtext" placeholder="Or type here" aria-label="Type answer or command" disabled>
+    <button id="examsend" disabled>Send</button>
+  </div>
+  <p id="examstatus" class="status" role="status"></p>
+  <p id="examsaid" class="log" data-empty="Your answer will appear here."></p>
   <ul id="examreview"></ul>
 </section>
-<section id="diagram" aria-live="polite" style="border:2px solid #333;padding:8px;margin:8px 0">
+<section id="diagram" class="card" aria-live="polite">
   <h2>Diagram</h2>
-  <p>Describe a bar/line graph, triangle, quadrilateral, circle or series circuit. Example: "triangle ABC, right angle at B, AB five, BC twelve".</p>
-  <button id="dspeak">Speak description</button>
-  <input id="dtext" size="60" placeholder="Or type the description"> <button id="dsend">Read back</button>
-  <p id="dsay"></p>
-  <button id="dyes" disabled>Haan (draw)</button> <button id="dno" disabled>Nahi</button>
+  <p class="muted">Describe a bar/line graph, triangle, quadrilateral, circle or series circuit. Example: "triangle ABC, right angle at B, AB five, BC twelve".</p>
+  <div class="row">
+    <button id="dspeak">Speak description</button>
+  </div>
+  <div class="row">
+    <input type="text" id="dtext" placeholder="Or type the description" aria-label="Diagram description">
+    <button id="dsend">Read back</button>
+  </div>
+  <p id="dsay" class="log" data-empty="Nothing described yet."></p>
+  <div class="row">
+    <button id="dyes" disabled>Haan (draw)</button>
+    <button id="dno" class="secondary" disabled>Nahi</button>
+  </div>
   <div id="dsvg"></div>
 </section>
-<p>Live transcript:</p>
-<div id="live" style="border:1px solid #999;min-height:3em;padding:4px"></div>
-<p>Or type your answer:</p>
-<textarea id="text" rows="5" cols="60"></textarea><br>
-<button id="send">Send</button>
-<pre id="out"></pre>
-<div id="confirmbox" hidden>
-  <p>Your exact words:</p>
-  <pre id="verbatim" style="border:1px solid #999;padding:4px;white-space:pre-wrap"></pre>
-  <button id="speakconfirm">Speak confirmation</button>
-  <button id="yes">Confirm</button>
-  <button id="redo">Redo</button>
-  <span id="cstatus"></span>
-</div>
+<section class="card">
+  <h2>Answer</h2>
+  <div id="live" class="log" data-empty="Live transcript appears here while you speak."></div>
+  <label for="text" class="muted">Or type your answer</label>
+  <textarea id="text" rows="5"></textarea>
+  <div class="row"><button id="send">Send</button></div>
+  <pre id="out"></pre>
+  <div id="confirmbox" hidden>
+    <p class="muted">Your exact words:</p>
+    <pre id="verbatim" class="log"></pre>
+    <div class="row">
+      <button id="speakconfirm" class="secondary">Speak confirmation</button>
+      <button id="yes">Confirm</button>
+      <button id="redo" class="secondary">Redo</button>
+    </div>
+    <p id="cstatus" class="status" role="status"></p>
+  </div>
+</section>
+</main>
 <script>
 const $ = id => document.getElementById(id);
+function setStatus(id, text, kind) { const e = $(id); e.textContent = text; e.className = "status" + (kind ? " " + kind : ""); }
 fetch("/config").then(r => r.json()).then(c => {
-  $("keystatus").textContent = c.wispr_key_set ? "Wispr key set" : "Wispr key not set — using browser speech";
-}).catch(() => { $("keystatus").textContent = "Wispr key not set — using browser speech"; });
+  setStatus("keystatus", c.wispr_key_set ? "Wispr key set" : "Wispr key not set — using browser speech", c.wispr_key_set ? "ok" : "");
+}).catch(() => setStatus("keystatus", "Wispr key not set — using browser speech", ""));
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, on = false, finalText = "";
-if (!SR) { $("rec").disabled = true; $("speechstatus").textContent = "Browser speech not supported; use the text box."; }
+if (!SR) { $("rec").disabled = true; setStatus("speechstatus", "Browser speech not supported; use the text box.", "error"); }
 
 $("rec").onclick = () => {
   if (on) { rec.stop(); return; }
@@ -70,20 +140,72 @@ $("rec").onclick = () => {
     $("live").textContent = finalText + interim;
     $("text").value = finalText;
   };
-  rec.onerror = e => { $("speechstatus").textContent = "Speech error: " + e.error; };
-  rec.onend = () => { on = false; $("rec").textContent = "Record"; };
-  rec.start(); on = true; $("rec").textContent = "Stop";
+  rec.onerror = e => setStatus("speechstatus", "Didn't catch that (" + e.error + "). Try again.", "error");
+  rec.onend = () => { on = false; $("rec").textContent = "Record"; if ($("speechstatus").classList.contains("listening")) setStatus("speechstatus", ""); };
+  rec.start(); on = true; $("rec").textContent = "Stop"; setStatus("speechstatus", "Listening…", "listening");
 };
+
+// ---- Speech output: one utterance per passage, queued, never cancelled mid-speech. ----
+const RATE = 0.95, PITCH = 1.02, MAX_CHUNK = 3000;
+let voices = [], voiceFor = {}, speaking = false, keepAlive = null;
+const q = [];
+function loadVoices() { if (window.speechSynthesis) voices = speechSynthesis.getVoices(); }
+if (window.speechSynthesis) { loadVoices(); speechSynthesis.addEventListener("voiceschanged", loadVoices); }
+function pickVoice(lang) {
+  if (lang in voiceFor && (voiceFor[lang] || !voices.length)) return voiceFor[lang];
+  const p = lang.split("-")[0];
+  return (voiceFor[lang] = voices.find(v => v.lang === lang) || voices.find(v => v.lang.split(/[-_]/)[0] === p) || null);
+}
+function chunks(t) {
+  if (t.length <= MAX_CHUNK) return [t];
+  const out = []; let cur = "";
+  t.split(/\n\s*\n/).forEach(par => {
+    if (cur && (cur + "\n\n" + par).length > MAX_CHUNK) { out.push(cur); cur = par; }
+    else cur = cur ? cur + "\n\n" + par : par;
+  });
+  if (cur) out.push(cur);
+  return out;
+}
+function utter(text, lang, vol, done) {
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang; u.rate = RATE; u.pitch = PITCH; u.volume = vol;
+  const v = pickVoice(lang); if (v) u.voice = v;
+  let fin = false;
+  const finish = () => { if (fin) return; fin = true; clearTimeout(tm); done(); };
+  // Generous, rate-aware fallback only; normal completion is onend/onerror.
+  const tm = setTimeout(finish, (text.length / (RATE * 14) + 3) * 1000);
+  u.onend = u.onerror = finish;
+  speechSynthesis.speak(u);
+}
+function pump() {
+  if (speaking || !q.length) return;
+  const job = q.shift(); speaking = true;
+  keepAlive = setInterval(() => { if (speaking && speechSynthesis.speaking) speechSynthesis.resume(); }, 8000);
+  const parts = chunks(job.text); let i = 0;
+  const step = () => {
+    if (i >= parts.length) { clearInterval(keepAlive); speaking = false; if (job.next) job.next(); pump(); return; }
+    const last = ++i === parts.length;
+    utter(parts[i - 1], job.lang, 1, () => last ? step() : setTimeout(step, 80));
+  };
+  step();
+}
+function sayThen(text, next) {
+  if (!window.speechSynthesis || !text) { if (next) next(); return; }
+  q.push({ text, next, lang: $("lang").value }); pump();
+}
+const say = t => sayThen(t);
+function warmUp() {
+  if (!window.speechSynthesis) return;
+  loadVoices();
+  const u = new SpeechSynthesisUtterance("ok"); u.volume = 0.01; u.rate = 2; u.lang = $("lang").value;
+  const v = pickVoice(u.lang); if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
 
 // Read-back loop. The exact stored text (never a cleaned version) is shown and spoken.
 let qid = null, aid = null;
 fetch("/question", { method: "POST", headers: { "Content-Type": "application/json" },
   body: JSON.stringify({ prompt_text: "Question 1" }) }).then(r => r.json()).then(q => { qid = q.id; });
-
-function say(t) {
-  if (!window.speechSynthesis) return;
-  const u = new SpeechSynthesisUtterance(t); u.lang = $("lang").value; speechSynthesis.speak(u);
-}
 
 $("send").onclick = async () => {
   const fd = new FormData(); fd.append("question_id", qid); fd.append("transcript", $("text").value);
@@ -92,34 +214,30 @@ $("send").onclick = async () => {
   aid = a.id;
   const back = await (await fetch("/answer/" + aid)).json();
   $("verbatim").textContent = back.verbatim_text;
-  $("confirmbox").hidden = false; $("cstatus").textContent = "Is this correct? Say haan / nahi.";
+  $("confirmbox").hidden = false; setStatus("cstatus", "Is this correct? Say haan / nahi.");
   say(back.verbatim_text);
 };
 
 async function sendConfirm(reply) {
   const fd = new FormData(); fd.append("reply", reply);
   const r = await (await fetch("/answer/" + aid + "/confirm", { method: "POST", body: fd })).json();
-  if (r.confirmed) $("cstatus").textContent = "Confirmed.";
-  else if (r.redo) { $("cstatus").textContent = "Not confirmed. Record again."; $("text").value = ""; $("live").textContent = ""; }
-  else $("cstatus").textContent = "Did not understand \"" + reply + "\". Say haan or nahi.";
+  if (r.confirmed) setStatus("cstatus", "Confirmed.", "ok");
+  else if (r.redo) { setStatus("cstatus", "Not confirmed. Record again."); $("text").value = ""; $("live").textContent = ""; }
+  else setStatus("cstatus", "Didn't catch that: \"" + reply + "\". Say haan or nahi.", "error");
 }
 $("yes").onclick = () => sendConfirm("yes");
 $("redo").onclick = () => sendConfirm("no");
 $("speakconfirm").onclick = () => {
-  if (!SR) { $("cstatus").textContent = "Browser speech not supported; use the buttons."; return; }
+  if (!SR) { setStatus("cstatus", "Browser speech not supported; use the buttons.", "error"); return; }
   const c = new SR(); c.lang = $("lang").value;
   c.onresult = e => sendConfirm(e.results[0][0].transcript);
+  c.onerror = () => setStatus("cstatus", "Didn't catch that. Try again.", "error");
+  setStatus("cstatus", "Listening…", "listening");
   c.start();
 };
 
 // Exam flow: every utterance goes to /exam/{id}/say; the server reply is shown and spoken.
 let exam = null;
-function sayThen(t, next) {
-  if (!window.speechSynthesis) { if (next) next(); return; }
-  const u = new SpeechSynthesisUtterance(t); u.lang = $("lang").value;
-  u.onend = () => { if (next) next(); };
-  speechSynthesis.cancel(); speechSynthesis.speak(u);
-}
 function showExam(r) {
   const s = r.state; exam = s;
   $("examq").textContent = "Q" + s.question.number + "/" + s.total + ": " + s.question.prompt_text
@@ -131,14 +249,17 @@ function showExam(r) {
   const a = s.answer;
   $("examsaid").textContent = a ? "Answer (verbatim): " + a.verbatim_text
     + (a.parsed_notation ? "  | math: " + a.parsed_notation : "") : "";
+  setStatus("examstatus", "");
   const listen = $("autolisten").checked && !s.locked ? examListen : null;
   sayThen(r.speak, listen);
 }
 async function examSay(text) {
+  setStatus("examstatus", "Working…", "loading");
   const fd = new FormData(); fd.append("text", text);
-  const res = await fetch("/exam/" + exam.session_id + "/say", { method: "POST", body: fd });
-  const r = await res.json();
-  if (!res.ok) { sayThen(r.detail || "Error."); return; }
+  let res, r;
+  try { res = await fetch("/exam/" + exam.session_id + "/say", { method: "POST", body: fd }); r = await res.json(); }
+  catch (e) { setStatus("examstatus", "Network error. Try again.", "error"); return; }
+  if (!res.ok) { setStatus("examstatus", r.detail || "Error.", "error"); sayThen(r.detail || "Error."); return; }
   showExam(r);
 }
 function examListen() {
@@ -146,10 +267,17 @@ function examListen() {
   const c = new SR(); c.lang = $("lang").value;
   // Transcript is sent exactly as recognised (verbatim).
   c.onresult = e => examSay(e.results[0][0].transcript);
+  c.onerror = () => setStatus("examstatus", "Didn't catch that. Press Speak to try again.", "error");
+  c.onend = () => { if ($("examstatus").classList.contains("listening")) setStatus("examstatus", ""); };
+  setStatus("examstatus", "Listening…", "listening");
   c.start();
 }
 $("examstart").onclick = async () => {
-  const r = await (await fetch("/exam/start", { method: "POST" })).json();
+  warmUp();
+  setStatus("examstatus", "Loading exam…", "loading");
+  let r;
+  try { r = await (await fetch("/exam/start", { method: "POST" })).json(); }
+  catch (e) { setStatus("examstatus", "Could not start the exam. Try again.", "error"); return; }
   ["examspeak", "examtext", "examsend"].forEach(id => $(id).disabled = false);
   if (!SR) $("examspeak").disabled = true;
   showExam(r);
@@ -162,7 +290,9 @@ function dState(t, armed) { $("dsay").textContent = t; $("dyes").disabled = $("d
 function dListen(cb) {
   if (!SR) { dState("Browser speech not supported; type instead.", false); return; }
   const c = new SR(); c.lang = $("lang").value;
-  c.onresult = e => cb(e.results[0][0].transcript); c.start();
+  c.onresult = e => cb(e.results[0][0].transcript);
+  c.onerror = () => dState("Didn't catch that. Try again.", false);
+  c.start();
 }
 async function dDescribe(text) {
   const fd = new FormData(); fd.append("question_id", exam ? exam.question.id : qid); fd.append("transcript", text);
