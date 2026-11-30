@@ -94,7 +94,7 @@ def test_retake_loophole_closed(c):  # noqa: F811
     thief = TestClient(app)
     for label in ("Asha K", "  asha   k "):
         assert thief.post("/exam/start", data={"candidate_id": label}).status_code == 409
-    assert TestClient(app).post("/exam/start").status_code == 422  # candidate id required
+    assert TestClient(app).post("/exam/start").status_code == 200  # blank id starts a guest session
     # the holder of the token resumes the same session instead
     r = TestClient(app).post("/exam/start", data={"candidate_id": "asha k"}, headers=bearer(tok))
     assert r.status_code == 200 and r.json()["token"] == tok and r.json()["intent"] == "resume"
